@@ -9,164 +9,13 @@
  */
 
 require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/../../functions/pins.php';
 
 requireApiLogin();
 requireApiRole(['manager']);
 
 $managerId = (int) $_SESSION['user_id'];
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
-
-$roomTypes = ['mens', 'womens', 'all_gender', 'family'];
-
-function pinTextLength(string $value): int
-{
-    return function_exists('mb_strlen') ? mb_strlen($value) : strlen($value);
-}
-
-function pinSlugBase(string $value): string
-{
-    $slug = strtolower(trim($value));
-    $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
-    $slug = trim($slug, '-');
-
-    return $slug !== '' ? substr($slug, 0, 125) : 'comfort-room';
-}
-
-function pinUniqueSlug(PDO $pdo, string $name, ?int $ignoreLocationId = null): string
-{
-    $base = pinSlugBase($name);
-    $slug = $base;
-    $suffix = 2;
-
-    $stmt = $pdo->prepare('SELECT location_id FROM locations WHERE location_slug = :slug LIMIT 1');
-
-    while (true) {
-        $stmt->execute(['slug' => $slug]);
-        $existing = $stmt->fetch();
-
-        if (
-            !$existing
-            || ($ignoreLocationId !== null && (int) $existing['location_id'] === $ignoreLocationId)
-        ) {
-            return $slug;
-        }
-
-        $slug = substr($base, 0, 130) . '-' . $suffix;
-        $suffix++;
-    }
-}
-
-/**
- * Validate a create/update payload and normalise it for the database.
- * Calls jsonError() (which exits) when anything is invalid.
- */
-function pinValidateInput(PDO $pdo, array $input, array $roomTypes, ?int $ignoreLocationId = null): array
-{
-    $name = trim((string) ($input['location_name'] ?? ''));
-    $description = trim((string) ($input['location_description'] ?? ''));
-
-    if ($name === '') {
-        jsonError('Give the pin a name.');
-    }
-
-    if (pinTextLength($name) > 120) {
-        jsonError('The pin name must be 120 characters or fewer.');
-    }
-
-    if (pinTextLength($description) > 500) {
-        jsonError('The description must be 500 characters or fewer.');
-    }
-
-    $latitude = filter_var($input['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
-    $longitude = filter_var($input['longitude'] ?? null, FILTER_VALIDATE_FLOAT);
-
-    if ($latitude === false || $latitude < -90 || $latitude > 90) {
-        jsonError('The latitude must be a number between -90 and 90.');
-    }
-
-    if ($longitude === false || $longitude < -180 || $longitude > 180) {
-        jsonError('The longitude must be a number between -180 and 180.');
-    }
-
-    $roomsInput = $input['rooms'] ?? null;
-
-    if (!is_array($roomsInput) || count($roomsInput) === 0) {
-        jsonError('Add at least one comfort room to this pin.');
-    }
-
-    if (count($roomsInput) > 20) {
-        jsonError('A pin can have at most 20 comfort rooms.');
-    }
-
-    $rooms = [];
-    $seen = [];
-
-    foreach ($roomsInput as $roomInput) {
-        if (!is_array($roomInput)) {
-            jsonError('One of the comfort rooms is invalid.');
-        }
-
-        $roomType = (string) ($roomInput['room_type'] ?? '');
-        $label = trim((string) ($roomInput['room_label'] ?? ''));
-        $floor = trim((string) ($roomInput['room_floor'] ?? ''));
-
-        if (!in_array($roomType, $roomTypes, true)) {
-            jsonError('Choose a valid room type for every comfort room.');
-        }
-
-        if ($label === '') {
-            jsonError('Every comfort room needs a label, such as a building or wing.');
-        }
-
-        if (pinTextLength($label) > 60) {
-            jsonError('A room label must be 60 characters or fewer.');
-        }
-
-        if (pinTextLength($floor) > 30) {
-            jsonError('A floor description must be 30 characters or fewer.');
-        }
-
-        $key = $roomType . '|' . strtolower($label);
-
-        if (isset($seen[$key])) {
-            jsonError('Two comfort rooms cannot have the same type and label.');
-        }
-
-        $seen[$key] = true;
-
-        $roomId = null;
-
-        if (isset($roomInput['comfort_room_id']) && $roomInput['comfort_room_id'] !== '') {
-            $roomId = filter_var(
-                $roomInput['comfort_room_id'],
-                FILTER_VALIDATE_INT,
-                ['options' => ['min_range' => 1]]
-            );
-
-            if ($roomId === false) {
-                jsonError('One of the comfort room IDs is invalid.');
-            }
-        }
-
-        $rooms[] = [
-            'comfort_room_id' => $roomId,
-            'room_type'       => $roomType,
-            'room_label'      => $label,
-            'room_floor'      => $floor !== '' ? $floor : null,
-        ];
-    }
-
-    return [
-        'location_name'        => $name,
-        'location_slug'        => pinUniqueSlug($pdo, $name, $ignoreLocationId),
-        'location_description' => $description !== '' ? $description : null,
-        'location_address'     => $rooms[0]['room_label'],
-        'location_category'    => 'school',
-        'latitude'             => (float) $latitude,
-        'longitude'            => (float) $longitude,
-        'rooms'                => $rooms,
-    ];
-}
 
 function pinFindManageable(PDO $pdo, int $managerId, int $locationId): ?array
 {
@@ -247,7 +96,159 @@ function pinFetchRooms(PDO $pdo, array $locationIds): array
     return $grouped;
 }
 
-function pinShape(array $row, array $rooms): array
+function pinFetchPendingRequests(PDO $pdo, array $locationIds): array
+{
+    if ($locationIds === []) {
+        return [];
+    }
+
+    $placeholders = implode(',', array_fill(0, count($locationIds), '?'));
+    $stmt = $pdo->prepare("
+        SELECT request_id, location_id, request_type, request_payload, created_at
+        FROM location_change_requests
+        WHERE location_id IN ({$placeholders})
+          AND request_status = 'pending'
+        ORDER BY location_id, request_id DESC
+    ");
+    $stmt->execute(array_values($locationIds));
+
+    $grouped = [];
+
+    foreach ($stmt->fetchAll() as $request) {
+        $locationId = (int) $request['location_id'];
+
+        if (isset($grouped[$locationId])) {
+            continue;
+        }
+
+        $payload = null;
+
+        if ($request['request_payload'] !== null && $request['request_payload'] !== '') {
+            $decoded = json_decode((string) $request['request_payload'], true);
+
+            if (is_array($decoded)) {
+                $payload = $decoded;
+            }
+        }
+
+        $grouped[$locationId] = [
+            'request_id'     => (int) $request['request_id'],
+            'request_type'   => $request['request_type'],
+            'request_status' => 'pending',
+            'payload'        => $payload,
+            'created_at'     => $request['created_at'],
+        ];
+    }
+
+    return $grouped;
+}
+
+function pinFetchLatestChanges(PDO $pdo, array $locationIds): array
+{
+    if ($locationIds === []) {
+        return [];
+    }
+
+    $placeholders = implode(',', array_fill(0, count($locationIds), '?'));
+    $stmt = $pdo->prepare("
+        SELECT
+            r.location_id,
+            r.request_id,
+            r.request_type,
+            r.request_status,
+            r.review_note,
+            r.reviewed_at
+        FROM location_change_requests r
+        JOIN (
+            SELECT location_id, MAX(request_id) AS latest_request_id
+            FROM location_change_requests
+            WHERE location_id IN ({$placeholders})
+            GROUP BY location_id
+        ) latest ON latest.latest_request_id = r.request_id
+    ");
+    $stmt->execute(array_values($locationIds));
+
+    $grouped = [];
+
+    foreach ($stmt->fetchAll() as $request) {
+        $grouped[(int) $request['location_id']] = [
+            'request_id'     => (int) $request['request_id'],
+            'request_type'   => $request['request_type'],
+            'request_status' => $request['request_status'],
+            'review_note'    => $request['review_note'] ?? null,
+            'reviewed_at'    => $request['reviewed_at'] ?? null,
+        ];
+    }
+
+    return $grouped;
+}
+
+function pinUpsertChangeRequest(PDO $pdo, int $locationId, int $managerId, string $type, ?array $payload): int
+{
+    $payloadJson = $payload === null
+        ? null
+        : json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+    $stmt = $pdo->prepare("
+        SELECT request_id
+        FROM location_change_requests
+        WHERE location_id = :location_id
+          AND request_status = 'pending'
+        ORDER BY request_id DESC
+        LIMIT 1
+    ");
+    $stmt->execute(['location_id' => $locationId]);
+    $existing = $stmt->fetch();
+
+    if ($existing) {
+        $requestId = (int) $existing['request_id'];
+
+        $stmt = $pdo->prepare("
+            UPDATE location_change_requests SET
+                manager_id = :manager_id,
+                request_type = :request_type,
+                request_payload = :request_payload,
+                reviewed_by = NULL,
+                reviewed_at = NULL,
+                review_note = NULL
+            WHERE request_id = :request_id
+        ");
+        $stmt->execute([
+            'manager_id'      => $managerId,
+            'request_type'    => $type,
+            'request_payload' => $payloadJson,
+            'request_id'      => $requestId,
+        ]);
+
+        return $requestId;
+    }
+
+    $stmt = $pdo->prepare("
+        INSERT INTO location_change_requests (
+            location_id,
+            manager_id,
+            request_type,
+            request_payload,
+            request_status
+        ) VALUES (
+            :location_id,
+            :manager_id,
+            :request_type,
+            :request_payload,
+            'pending'
+        )
+    ");
+    $stmt->execute([
+        'location_id'     => $locationId,
+        'manager_id'      => $managerId,
+        'request_type'    => $type,
+        'request_payload' => $payloadJson,
+    ]);
+
+    return (int) $pdo->lastInsertId();
+}
+
+function pinShape(array $row, array $rooms, ?array $pendingRequest = null, ?array $latestChange = null): array
 {
     return [
         'location_id'          => (int) $row['location_id'],
@@ -262,6 +263,8 @@ function pinShape(array $row, array $rooms): array
         'created_by'           => $row['created_by'] !== null ? (int) $row['created_by'] : null,
         'created_by_username'  => $row['created_by_username'] ?? null,
         'rejection_reason'     => $row['rejection_reason'] ?? null,
+        'pending_request'      => $pendingRequest,
+        'latest_change'        => $latestChange,
         'created_at'           => $row['created_at'],
         'updated_at'           => $row['updated_at'],
         'rooms'                => $rooms,
@@ -277,8 +280,15 @@ function pinFetchOne(PDO $pdo, int $managerId, int $locationId): ?array
     }
 
     $rooms = pinFetchRooms($pdo, [$locationId]);
+    $pending = pinFetchPendingRequests($pdo, [$locationId]);
+    $latest = pinFetchLatestChanges($pdo, [$locationId]);
 
-    return pinShape($row, $rooms[$locationId] ?? []);
+    return pinShape(
+        $row,
+        $rooms[$locationId] ?? [],
+        $pending[$locationId] ?? null,
+        $latest[$locationId] ?? null
+    );
 }
 
 function pinFetchList(PDO $pdo, int $managerId): array
@@ -315,13 +325,22 @@ function pinFetchList(PDO $pdo, int $managerId): array
     ]);
 
     $rows = $stmt->fetchAll();
-    $roomsByLocation = pinFetchRooms($pdo, array_map(
+    $locationIds = array_map(
         static fn (array $row): int => (int) $row['location_id'],
         $rows
-    ));
+    );
+
+    $roomsByLocation = pinFetchRooms($pdo, $locationIds);
+    $pendingByLocation = pinFetchPendingRequests($pdo, $locationIds);
+    $latestByLocation = pinFetchLatestChanges($pdo, $locationIds);
 
     return array_map(
-        static fn (array $row): array => pinShape($row, $roomsByLocation[(int) $row['location_id']] ?? []),
+        static fn (array $row): array => pinShape(
+            $row,
+            $roomsByLocation[(int) $row['location_id']] ?? [],
+            $pendingByLocation[(int) $row['location_id']] ?? null,
+            $latestByLocation[(int) $row['location_id']] ?? null
+        ),
         $rows
     );
 }
@@ -337,7 +356,7 @@ switch ($method) {
         requireApiCsrf();
 
         $input = apiInput();
-        $data = pinValidateInput($pdo, $input, $roomTypes);
+        $data = pinValidateInput($pdo, $input, pinRoomTypes());
 
         $pdo->beginTransaction();
 
@@ -430,11 +449,7 @@ switch ($method) {
             jsonError('That pin does not exist or is not yours to edit.', 404);
         }
 
-        $data = pinValidateInput($pdo, $input, $roomTypes, $locationId);
-
-        $nextStatus = in_array($existing['location_status'], ['archived', 'flagged'], true)
-            ? 'pending'
-            : $existing['location_status'];
+        $data = pinValidateInput($pdo, $input, pinRoomTypes(), $locationId);
 
         $roomStmt = $pdo->prepare("
             SELECT comfort_room_id
@@ -453,85 +468,44 @@ switch ($method) {
             }
         }
 
+        // Published pins are not changed until an administrator approves.
+        if ($existing['location_status'] === 'active') {
+            pinUpsertChangeRequest($pdo, $locationId, $managerId, 'update', $data);
+
+            logActivity(
+                $pdo,
+                $managerId,
+                $_SESSION['user_email'] ?? null,
+                'request_comfort_room_pin_update',
+                'success'
+            );
+
+            jsonResponse([
+                'ok'      => true,
+                'pending' => true,
+                'pin'     => pinFetchOne($pdo, $managerId, $locationId),
+            ]);
+        }
+
+        $nextStatus = in_array($existing['location_status'], ['archived', 'flagged'], true)
+            ? 'pending'
+            : $existing['location_status'];
+
         $pdo->beginTransaction();
 
         try {
-            $stmt = $pdo->prepare("
-                UPDATE locations SET
-                    location_name = :location_name,
-                    location_slug = :location_slug,
-                    location_description = :location_description,
-                    location_address = :location_address,
-                    location_category = :location_category,
-                    latitude = :latitude,
-                    longitude = :longitude,
-                    location_status = :location_status
-                WHERE location_id = :location_id
-            ");
+            pinApplyUpdate($pdo, $locationId, $data);
 
-            $stmt->execute([
-                'location_name'        => $data['location_name'],
-                'location_slug'        => $data['location_slug'],
-                'location_description' => $data['location_description'],
-                'location_address'     => $data['location_address'],
-                'location_category'    => $data['location_category'],
-                'latitude'             => $data['latitude'],
-                'longitude'            => $data['longitude'],
-                'location_status'      => $nextStatus,
-                'location_id'          => $locationId,
-            ]);
-
-            $keepRoomIds = [];
-
-            $updateStmt = $pdo->prepare("
-                UPDATE comfort_rooms SET
-                    room_type = :room_type,
-                    room_label = :room_label,
-                    room_floor = :room_floor
-                WHERE comfort_room_id = :comfort_room_id
-                  AND location_id = :location_id
-            ");
-
-            $insertStmt = $pdo->prepare("
-                INSERT INTO comfort_rooms (location_id, room_type, room_label, room_floor, room_status)
-                VALUES (:location_id, :room_type, :room_label, :room_floor, 'active')
-            ");
-
-            foreach ($data['rooms'] as $room) {
-                $roomId = $room['comfort_room_id'];
-
-                if ($roomId !== null) {
-                    $updateStmt->execute([
-                        'room_type'   => $room['room_type'],
-                        'room_label'  => $room['room_label'],
-                        'room_floor'  => $room['room_floor'],
-                        'comfort_room_id' => $roomId,
-                        'location_id' => $locationId,
-                    ]);
-
-                    $keepRoomIds[] = $roomId;
-                } else {
-                    $insertStmt->execute([
-                        'location_id' => $locationId,
-                        'room_type'   => $room['room_type'],
-                        'room_label'  => $room['room_label'],
-                        'room_floor'  => $room['room_floor'],
-                    ]);
-
-                    $keepRoomIds[] = (int) $pdo->lastInsertId();
-                }
-            }
-
-            $removeRoomIds = array_values(array_diff($existingRoomIds, $keepRoomIds));
-
-            if ($removeRoomIds !== []) {
-                $placeholders = implode(',', array_fill(0, count($removeRoomIds), '?'));
-                $deleteStmt = $pdo->prepare("
-                    DELETE FROM comfort_rooms
-                    WHERE location_id = ?
-                      AND comfort_room_id IN ({$placeholders})
+            if ($nextStatus !== $existing['location_status']) {
+                $stmt = $pdo->prepare("
+                    UPDATE locations
+                    SET location_status = :location_status
+                    WHERE location_id = :location_id
                 ");
-                $deleteStmt->execute(array_merge([$locationId], $removeRoomIds));
+                $stmt->execute([
+                    'location_status' => $nextStatus,
+                    'location_id'     => $locationId,
+                ]);
             }
 
             $pdo->commit();
@@ -546,8 +520,9 @@ switch ($method) {
         logActivity($pdo, $managerId, $_SESSION['user_email'] ?? null, 'update_comfort_room_pin', 'success');
 
         jsonResponse([
-            'ok'  => true,
-            'pin' => pinFetchOne($pdo, $managerId, $locationId),
+            'ok'      => true,
+            'pending' => false,
+            'pin'     => pinFetchOne($pdo, $managerId, $locationId),
         ]);
 
     case 'DELETE':
@@ -570,13 +545,57 @@ switch ($method) {
             jsonError('That pin does not exist or is not yours to delete.', 404);
         }
 
+        if (($_GET['cancel_request'] ?? '') === '1') {
+            $stmt = $pdo->prepare("
+                DELETE FROM location_change_requests
+                WHERE location_id = :location_id
+                  AND request_status = 'pending'
+            ");
+            $stmt->execute(['location_id' => $locationId]);
+
+            logActivity(
+                $pdo,
+                $managerId,
+                $_SESSION['user_email'] ?? null,
+                'cancel_comfort_room_pin_request',
+                'success'
+            );
+
+            jsonResponse([
+                'ok'          => true,
+                'cancelled'   => true,
+                'location_id' => $locationId,
+                'pin'         => pinFetchOne($pdo, $managerId, $locationId),
+            ]);
+        }
+
+        // Published pins are not deleted until an administrator approves.
+        if ($existing['location_status'] === 'active') {
+            pinUpsertChangeRequest($pdo, $locationId, $managerId, 'delete', null);
+
+            logActivity(
+                $pdo,
+                $managerId,
+                $_SESSION['user_email'] ?? null,
+                'request_comfort_room_pin_delete',
+                'success'
+            );
+
+            jsonResponse([
+                'ok'      => true,
+                'pending' => true,
+                'pin'     => pinFetchOne($pdo, $managerId, $locationId),
+            ]);
+        }
+
         $stmt = $pdo->prepare('DELETE FROM locations WHERE location_id = :location_id');
         $stmt->execute(['location_id' => $locationId]);
 
         logActivity($pdo, $managerId, $_SESSION['user_email'] ?? null, 'delete_comfort_room_pin', 'success');
 
         jsonResponse([
-            'ok'         => true,
+            'ok'          => true,
+            'deleted'     => true,
             'location_id' => $locationId,
         ]);
 

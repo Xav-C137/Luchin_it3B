@@ -309,5 +309,7 @@
 
     $('refreshPinsBtn').addEventListener('click', loadPins);
 
+    document.addEventListener('ew:pin-changes-updated', loadPins);
+
     loadPins();
 })();

@@ -124,6 +124,12 @@ if ($action === 'export' && $section === 'activity-logs') {
                 <span class="badge text-bg-warning d-none" id="pendingPinsCount">0</span>
             </button>
         </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-pin-changes" type="button">
+                Pin changes
+                <span class="badge text-bg-warning d-none" id="pendingChangesCount">0</span>
+            </button>
+        </li>
     </ul>
 
     <div class="tab-content">
@@ -252,6 +258,67 @@ if ($action === 'export' && $section === 'activity-logs') {
             </div>
         </div>
 
+        <!-- Pin change requests -->
+        <div class="tab-pane fade" id="tab-pin-changes">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-3">
+                <div>
+                    <h6 class="mb-0">Manager changes to published pins</h6>
+                    <div class="small text-muted">
+                        Approve or deny edits and deletions before they affect the live pin.
+                    </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-dark" id="refreshChangesBtn">Refresh</button>
+            </div>
+
+            <div id="changesAlert"></div>
+
+            <div class="table-responsive">
+                <table class="table table-striped table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Pin</th>
+                            <th>Manager</th>
+                            <th>Proposed change</th>
+                            <th>Submitted</th>
+                            <th class="text-end">Review</th>
+                        </tr>
+                    </thead>
+                    <tbody id="changesTableBody">
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">Loading change requests…</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="modal fade" id="denyChangeModal" tabindex="-1" aria-labelledby="denyChangeModalTitle" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="denyChangeForm">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="denyChangeModalTitle">Deny change</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-danger d-none" id="denyChangeError" role="alert"></div>
+                        <input type="hidden" id="denyChangeRequestId">
+                        <p class="small text-muted" id="denyChangeSummary"></p>
+                        <label class="form-label" for="denyChangeReason">
+                            Reason <span class="text-muted fw-normal">(optional, shown to the manager)</span>
+                        </label>
+                        <textarea class="form-control" id="denyChangeReason" rows="3" maxlength="500"
+                                  placeholder="e.g. Keep the room label consistent with the campus naming."></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger" id="denyChangeSubmitBtn">Deny change</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 
     <div class="modal fade" id="denyPinModal" tabindex="-1" aria-labelledby="denyPinModalTitle" aria-hidden="true">
@@ -292,6 +359,7 @@ if ($action === 'export' && $section === 'activity-logs') {
         };
     </script>
     <script src="<?= BASE_URL ?>/assets/js/admin-pins.js"></script>
+    <script src="<?= BASE_URL ?>/assets/js/admin-pin-changes.js"></script>
     <script>
         const logsTable     = new DataTable('#logsTable',     { pageLength: 25, order: [] });
         const sessionsTable = new DataTable('#sessionsTable', { pageLength: 25, order: [] });

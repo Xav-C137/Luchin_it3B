@@ -60,7 +60,6 @@ $username = $_SESSION['user_username'] ?? 'manager';
 <nav class="navbar navbar-expand navbar-dark bg-dark ew-navbar">
     <div class="container-fluid">
         <span class="navbar-brand fw-bold mb-0">Ew Factor<span class="text-warning">.</span></span>
-        <span class="d-none d-lg-inline text-secondary small">Manager · comfort room pins</span>
         <div class="ms-auto d-flex align-items-center gap-3">
             <span class="text-light small">@<?= htmlspecialchars($username) ?></span>
             <a class="btn btn-sm btn-outline-light" href="<?= BASE_URL ?>/auth/signout.php">Sign out</a>
@@ -85,7 +84,6 @@ $username = $_SESSION['user_username'] ?? 'manager';
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
                 <span class="fw-semibold">Pin map</span>
-                <div class="small text-muted">Read-only overview of your pins. Use the table below to edit a pin.</div>
             </div>
             <div class="small text-muted manager-map-legend">
                 <span class="me-2"><span class="legend-dot" style="background:#f9a825"></span>Pending</span>
@@ -148,13 +146,6 @@ $username = $_SESSION['user_username'] ?? 'manager';
                             <label class="form-label" for="locationName">Pin name</label>
                             <input class="form-control" id="locationName" maxlength="120" required
                                    placeholder="e.g. NBSC Main Building Restrooms">
-                        </div>
-
-                        <div class="col-12">
-                            <div class="alert alert-light border small mb-0">
-                                Every pin is saved under <strong>Northern Bukidnon State College</strong>.
-                                The address shown on the map comes from the first room's building/label.
-                            </div>
                         </div>
 
                         <div class="col-12">

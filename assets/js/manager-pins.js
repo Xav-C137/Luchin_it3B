@@ -264,6 +264,47 @@
             const rejection = pin.location_status === 'archived' && pin.rejection_reason
                 ? `<div class="small text-danger mt-1">${escapeHtml(pin.rejection_reason)}</div>`
                 : '';
+            const pendingRequest = pin.pending_request || null;
+            const pendingBadge = pendingRequest
+                ? `<div class="mt-1"><span class="badge text-bg-info">${
+                    pendingRequest.request_type === 'delete'
+                        ? 'Deletion pending review'
+                        : 'Edit pending review'
+                }</span></div>`
+                : '';
+            const deniedChange = !pendingRequest
+                && pin.latest_change
+                && pin.latest_change.request_status === 'rejected'
+                ? `<div class="small text-danger mt-1">${
+                    pin.latest_change.review_note
+                        ? `Change denied: ${escapeHtml(pin.latest_change.review_note)}`
+                        : 'Your last change was denied.'
+                }</div>`
+                : '';
+
+            let actions;
+
+            if (pendingRequest) {
+                actions = `
+                    ${pendingRequest.request_type === 'update'
+                        ? `<button type="button" class="btn btn-sm btn-outline-dark" data-action="edit" data-location-id="${pin.location_id}">
+                                Edit request
+                           </button>`
+                        : ''}
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="cancel-request" data-location-id="${pin.location_id}">
+                        Cancel request
+                    </button>
+                `;
+            } else {
+                actions = `
+                    <button type="button" class="btn btn-sm btn-outline-dark" data-action="edit" data-location-id="${pin.location_id}">
+                        ${pin.location_status === 'archived' ? 'Edit &amp; resubmit' : 'Edit'}
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-action="delete" data-location-id="${pin.location_id}">
+                        Delete
+                    </button>
+                `;
+            }
 
             return `
                 <tr>
@@ -274,16 +315,9 @@
                             : ''}
                     </td>
                     <td>${roomSummary(pin)}</td>
-                    <td>${statusBadge(pin.location_status)}${rejection}</td>
+                    <td>${statusBadge(pin.location_status)}${pendingBadge}${rejection}${deniedChange}</td>
                     <td class="small text-muted">${escapeHtml(formatDate(pin.updated_at))}</td>
-                    <td class="text-end text-nowrap">
-                        <button type="button" class="btn btn-sm btn-outline-dark" data-action="edit" data-location-id="${pin.location_id}">
-                            ${pin.location_status === 'archived' ? 'Edit &amp; resubmit' : 'Edit'}
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-danger" data-action="delete" data-location-id="${pin.location_id}">
-                            Delete
-                        </button>
-                    </td>
+                    <td class="text-end text-nowrap">${actions}</td>
                 </tr>
             `;
         }).join('');
@@ -372,21 +406,39 @@
         clearAlert();
         resetForm();
 
+        const pendingRequest = pin.pending_request || null;
+        const staged = pendingRequest && pendingRequest.request_type === 'update'
+            ? pendingRequest.payload
+            : null;
+        const source = staged || pin;
+
         state.editingId = pin.location_id;
         $('pinLocationId').value = String(pin.location_id);
-        $('pinModalTitle').textContent = 'Edit comfort room pin';
-        $('pinModalSubtitle').textContent = pin.location_status === 'archived'
-            ? 'Saving will resubmit this pin for administrator review.'
-            : 'Changes to an approved pin stay live.';
-        $('locationName').value = pin.location_name || '';
-        $('locationDescription').value = pin.location_description || '';
-        $('locationLatitude').value = pin.latitude;
-        $('locationLongitude').value = pin.longitude;
+
+        if (staged) {
+            $('pinModalTitle').textContent = 'Edit pending request';
+            $('pinModalSubtitle').textContent = 'This edit is waiting for an administrator to approve it.';
+        } else {
+            $('pinModalTitle').textContent = 'Edit comfort room pin';
+
+            if (pin.location_status === 'archived' || pin.location_status === 'flagged') {
+                $('pinModalSubtitle').textContent = 'Saving will resubmit this pin for administrator review.';
+            } else if (pin.location_status === 'active') {
+                $('pinModalSubtitle').textContent = 'Changes to a published pin are sent to an administrator for approval.';
+            } else {
+                $('pinModalSubtitle').textContent = 'Saves changes directly while this pin is still awaiting approval.';
+            }
+        }
+
+        $('locationName').value = source.location_name || '';
+        $('locationDescription').value = source.location_description || '';
+        $('locationLatitude').value = source.latitude;
+        $('locationLongitude').value = source.longitude;
 
         roomEditor.innerHTML = '';
 
-        if (Array.isArray(pin.rooms) && pin.rooms.length > 0) {
-            pin.rooms.forEach((room) => addRoomRow(room));
+        if (Array.isArray(source.rooms) && source.rooms.length > 0) {
+            source.rooms.forEach((room) => addRoomRow(room));
         } else {
             addRoomRow();
         }
@@ -442,7 +494,7 @@
         setSubmitting(true);
 
         try {
-            await apiRequest(url, {
+            const data = await apiRequest(url, {
                 method: isEdit ? 'PATCH' : 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -452,7 +504,13 @@
             });
 
             pinModal.hide();
-            showToast(isEdit ? 'Pin updated.' : 'Pin submitted for admin review.', 'success');
+
+            if (data && data.pending) {
+                showToast('Change submitted for admin review.', 'success');
+            } else {
+                showToast(isEdit ? 'Pin updated.' : 'Pin submitted for admin review.', 'success');
+            }
+
             await loadPins();
         } catch (error) {
             errorBox.textContent = error.message;
@@ -496,13 +554,48 @@
             return;
         }
 
+        if (button.dataset.action === 'cancel-request') {
+            if (!window.confirm(`Cancel the pending change for "${pin.location_name}"?`)) {
+                return;
+            }
+
+            button.disabled = true;
+
+            try {
+                await apiRequest(
+                    `${API_BASE}/manager-pins.php?location_id=${encodeURIComponent(locationId)}&cancel_request=1`,
+                    {
+                        method: 'DELETE',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-Token': CSRF_TOKEN
+                        },
+                        body: JSON.stringify({ location_id: locationId })
+                    }
+                );
+
+                showToast('Pending change cancelled.', 'success');
+                await loadPins();
+            } catch (error) {
+                showAlert(error.message);
+                button.disabled = false;
+            }
+
+            return;
+        }
+
         if (button.dataset.action === 'delete') {
-            if (!window.confirm(`Delete "${pin.location_name}" and all of its rooms and ratings?`)) {
+            const requiresReview = pin.location_status === 'active';
+            const message = requiresReview
+                ? `Request deletion of "${pin.location_name}"? An administrator must approve it before the pin is removed.`
+                : `Delete "${pin.location_name}" and all of its rooms and ratings?`;
+
+            if (!window.confirm(message)) {
                 return;
             }
 
             try {
-                await apiRequest(`${API_BASE}/manager-pins.php?location_id=${encodeURIComponent(locationId)}`, {
+                const data = await apiRequest(`${API_BASE}/manager-pins.php?location_id=${encodeURIComponent(locationId)}`, {
                     method: 'DELETE',
                     headers: {
                         'Content-Type': 'application/json',
@@ -511,7 +604,12 @@
                     body: JSON.stringify({ location_id: locationId })
                 });
 
-                showToast('Pin deleted.', 'success');
+                showToast(
+                    data && data.pending
+                        ? 'Deletion sent to admin for review.'
+                        : 'Pin deleted.',
+                    'success'
+                );
                 await loadPins();
             } catch (error) {
                 showAlert(error.message);

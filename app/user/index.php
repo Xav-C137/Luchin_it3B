@@ -24,7 +24,6 @@ $username = $_SESSION['user_username'] ?? 'user';
 <nav class="navbar navbar-expand navbar-dark bg-dark ew-navbar">
     <div class="container-fluid">
         <span class="navbar-brand fw-bold mb-0">Ew Factor<span class="text-warning">.</span></span>
-        <span class="d-none d-lg-inline text-secondary small">Public comfort rooms, honestly reviewed.</span>
         <div class="ms-auto d-flex align-items-center gap-3">
             <span class="text-light small">@<?= htmlspecialchars($username) ?></span>
             <a class="btn btn-sm btn-outline-light" href="<?= BASE_URL ?>/auth/signout.php">Sign out</a>
