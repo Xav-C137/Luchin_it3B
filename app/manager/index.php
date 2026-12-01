@@ -23,6 +23,7 @@ $username = $_SESSION['user_username'] ?? 'manager';
     <title>Ew Factor — Manager Pins</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
     <link href="<?= BASE_URL ?>/assets/css/app.css" rel="stylesheet">
     <style>
         body {
@@ -40,6 +41,17 @@ $username = $_SESSION['user_username'] ?? 'manager';
             border-radius: 0.65rem;
             padding: 0.75rem;
             background: #fbfaf7;
+        }
+
+        .manager-map {
+            width: 100%;
+            height: 340px;
+            background: #d9d5cc;
+        }
+
+        .manager-map-legend .legend-dot {
+            width: 0.65rem;
+            height: 0.65rem;
         }
     </style>
 </head>
@@ -69,6 +81,23 @@ $username = $_SESSION['user_username'] ?? 'manager';
 
     <div id="pinAlert"></div>
 
+    <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <span class="fw-semibold">Pin map</span>
+                <div class="small text-muted">Read-only overview of your pins. Use the table below to edit a pin.</div>
+            </div>
+            <div class="small text-muted manager-map-legend">
+                <span class="me-2"><span class="legend-dot" style="background:#f9a825"></span>Pending</span>
+                <span class="me-2"><span class="legend-dot" style="background:#2e7d32"></span>Active</span>
+                <span class="me-2"><span class="legend-dot" style="background:#6c757d"></span>Denied</span>
+                <span><span class="legend-dot" style="background:#c62828"></span>Flagged</span>
+            </div>
+        </div>
+        <div id="managerMap" class="manager-map" role="region" aria-label="Map of your comfort room pins"></div>
+        <div class="card-footer small text-muted" id="managerMapStatus">Loading map pins…</div>
+    </div>
+
     <div class="card shadow-sm">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="fw-semibold">My pins</span>
@@ -79,8 +108,6 @@ $username = $_SESSION['user_username'] ?? 'manager';
                 <thead>
                     <tr>
                         <th>Pin</th>
-                        <th>Category</th>
-                        <th>Address</th>
                         <th>Rooms</th>
                         <th>Status</th>
                         <th>Updated</th>
@@ -89,7 +116,7 @@ $username = $_SESSION['user_username'] ?? 'manager';
                 </thead>
                 <tbody id="pinsTableBody">
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-4">Loading pins…</td>
+                        <td colspan="5" class="text-center text-muted py-4">Loading pins…</td>
                     </tr>
                 </tbody>
             </table>
@@ -123,23 +150,11 @@ $username = $_SESSION['user_username'] ?? 'manager';
                                    placeholder="e.g. NBSC Main Building Restrooms">
                         </div>
 
-                        <div class="col-md-5">
-                            <label class="form-label" for="locationCategory">Category</label>
-                            <select class="form-select" id="locationCategory">
-                                <option value="school">School</option>
-                                <option value="mall">Mall</option>
-                                <option value="park">Park</option>
-                                <option value="transport">Transport</option>
-                                <option value="government">Government</option>
-                                <option value="office">Office</option>
-                                <option value="other">Other</option>
-                            </select>
-                        </div>
-
-                        <div class="col-md-7">
-                            <label class="form-label" for="locationAddress">Address / campus location</label>
-                            <input class="form-control" id="locationAddress" maxlength="255" required
-                                   placeholder="e.g. Northern Bukidnon State College, Manolo Fortich">
+                        <div class="col-12">
+                            <div class="alert alert-light border small mb-0">
+                                Every pin is saved under <strong>Northern Bukidnon State College</strong>.
+                                The address shown on the map comes from the first room's building/label.
+                            </div>
                         </div>
 
                         <div class="col-12">
@@ -187,6 +202,7 @@ $username = $_SESSION['user_username'] ?? 'manager';
 
 <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
 <script>
     window.EW_MANAGER_CONFIG = {

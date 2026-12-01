@@ -27,6 +27,15 @@
         archived: 'text-bg-secondary'
     };
 
+    const STATUS_COLORS = {
+        pending: '#f9a825',
+        active: '#2e7d32',
+        flagged: '#c62828',
+        archived: '#6c757d'
+    };
+
+    const SCHOOL_CENTER = [8.360105, 124.868165];
+
     const state = {
         pins: [],
         editingId: null
@@ -40,6 +49,10 @@
     const pinForm = $('pinForm');
     const pinModalElement = $('pinModal');
     const pinModal = new bootstrap.Modal(pinModalElement);
+    const managerMapElement = $('managerMap');
+    const managerMapStatus = $('managerMapStatus');
+    let managerMap = null;
+    let managerMarkers = null;
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -69,6 +82,90 @@
             hour: 'numeric',
             minute: '2-digit'
         }).format(date);
+    }
+
+    function initManagerMap() {
+        if (!managerMapElement || typeof L === 'undefined') {
+            if (managerMapStatus) {
+                managerMapStatus.textContent = 'Map could not be loaded.';
+            }
+
+            return;
+        }
+
+        managerMap = L.map('managerMap', {
+            zoomControl: true,
+            scrollWheelZoom: true
+        }).setView(SCHOOL_CENTER, 16);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+        }).addTo(managerMap);
+
+        managerMarkers = L.layerGroup().addTo(managerMap);
+    }
+
+    function renderManagerMap() {
+        if (!managerMap || !managerMarkers) {
+            return;
+        }
+
+        managerMarkers.clearLayers();
+
+        const pins = state.pins.filter((pin) => {
+            const latitude = Number(pin.latitude);
+            const longitude = Number(pin.longitude);
+
+            return Number.isFinite(latitude) && Number.isFinite(longitude);
+        });
+
+        if (pins.length === 0) {
+            managerMap.setView(SCHOOL_CENTER, 16);
+
+            if (managerMapStatus) {
+                managerMapStatus.textContent = 'No pins to show yet. Add a pin below.';
+            }
+
+            return;
+        }
+
+        const bounds = [];
+
+        pins.forEach((pin) => {
+            const latitude = Number(pin.latitude);
+            const longitude = Number(pin.longitude);
+            const color = STATUS_COLORS[pin.location_status] || '#6c757d';
+            const roomCount = Array.isArray(pin.rooms) ? pin.rooms.length : 0;
+            const status = STATUS_LABELS[pin.location_status] || pin.location_status;
+
+            const marker = L.circleMarker([latitude, longitude], {
+                radius: 11,
+                color: '#ffffff',
+                weight: 3,
+                fillColor: color,
+                fillOpacity: 1
+            });
+
+            marker.bindPopup(`
+                <div class="fw-semibold mb-1">${escapeHtml(pin.location_name)}</div>
+                <div class="small mb-1">${escapeHtml(status)} · ${roomCount} room${roomCount === 1 ? '' : 's'}</div>
+                <div class="small text-muted">${latitude.toFixed(5)}, ${longitude.toFixed(5)}</div>
+            `);
+
+            marker.addTo(managerMarkers);
+            bounds.push([latitude, longitude]);
+        });
+
+        if (bounds.length === 1) {
+            managerMap.setView(bounds[0], 17);
+        } else {
+            managerMap.fitBounds(bounds, { padding: [32, 32], maxZoom: 17 });
+        }
+
+        if (managerMapStatus) {
+            managerMapStatus.textContent = `${pins.length} pin${pins.length === 1 ? '' : 's'} on the map.`;
+        }
     }
 
     function statusBadge(status) {
@@ -155,7 +252,7 @@
         if (state.pins.length === 0) {
             pinsTableBody.innerHTML = `
                 <tr>
-                    <td colspan="7" class="text-center text-muted py-4">
+                    <td colspan="5" class="text-center text-muted py-4">
                         No pins yet. Add your first comfort room pin.
                     </td>
                 </tr>
@@ -176,8 +273,6 @@
                             ? `<div class="small text-muted">${escapeHtml(pin.location_description)}</div>`
                             : ''}
                     </td>
-                    <td class="text-capitalize">${escapeHtml(pin.location_category)}</td>
-                    <td class="small">${escapeHtml(pin.location_address)}</td>
                     <td>${roomSummary(pin)}</td>
                     <td>${statusBadge(pin.location_status)}${rejection}</td>
                     <td class="small text-muted">${escapeHtml(formatDate(pin.updated_at))}</td>
@@ -197,7 +292,7 @@
     async function loadPins() {
         pinsTableBody.innerHTML = `
             <tr>
-                <td colspan="7" class="text-center text-muted py-4">Loading pins…</td>
+                <td colspan="5" class="text-center text-muted py-4">Loading pins…</td>
             </tr>
         `;
 
@@ -205,12 +300,17 @@
             const data = await apiRequest(`${API_BASE}/manager-pins.php`);
             state.pins = data.pins || [];
             renderPins();
+            renderManagerMap();
         } catch (error) {
             pinsTableBody.innerHTML = `
                 <tr>
-                    <td colspan="7" class="text-center text-danger py-4">${escapeHtml(error.message)}</td>
+                    <td colspan="5" class="text-center text-danger py-4">${escapeHtml(error.message)}</td>
                 </tr>
             `;
+
+            if (managerMapStatus) {
+                managerMapStatus.textContent = 'Could not load map pins.';
+            }
         }
     }
 
@@ -255,7 +355,6 @@
         $('pinLocationId').value = '';
         $('pinModalTitle').textContent = 'Add comfort room pin';
         $('pinModalSubtitle').textContent = 'Saves as pending for administrator review.';
-        $('locationCategory').value = 'school';
         $('locationLatitude').value = '8.360105';
         $('locationLongitude').value = '124.868165';
         $('pinFormError').classList.add('d-none');
@@ -280,8 +379,6 @@
             ? 'Saving will resubmit this pin for administrator review.'
             : 'Changes to an approved pin stay live.';
         $('locationName').value = pin.location_name || '';
-        $('locationCategory').value = pin.location_category || 'other';
-        $('locationAddress').value = pin.location_address || '';
         $('locationDescription').value = pin.location_description || '';
         $('locationLatitude').value = pin.latitude;
         $('locationLongitude').value = pin.longitude;
@@ -331,8 +428,6 @@
 
         const payload = {
             location_name: $('locationName').value.trim(),
-            location_category: $('locationCategory').value,
-            location_address: $('locationAddress').value.trim(),
             location_description: $('locationDescription').value.trim(),
             latitude: $('locationLatitude').value,
             longitude: $('locationLongitude').value,
@@ -428,5 +523,6 @@
     $('addRoomBtn').addEventListener('click', () => addRoomRow());
     $('refreshPinsBtn').addEventListener('click', loadPins);
 
+    initManagerMap();
     loadPins();
 })();

@@ -16,7 +16,6 @@ requireApiRole(['manager']);
 $managerId = (int) $_SESSION['user_id'];
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 
-$categories = ['mall', 'park', 'transport', 'school', 'government', 'office', 'other'];
 $roomTypes = ['mens', 'womens', 'all_gender', 'family'];
 
 function pinTextLength(string $value): int
@@ -61,12 +60,10 @@ function pinUniqueSlug(PDO $pdo, string $name, ?int $ignoreLocationId = null): s
  * Validate a create/update payload and normalise it for the database.
  * Calls jsonError() (which exits) when anything is invalid.
  */
-function pinValidateInput(PDO $pdo, array $input, array $categories, array $roomTypes, ?int $ignoreLocationId = null): array
+function pinValidateInput(PDO $pdo, array $input, array $roomTypes, ?int $ignoreLocationId = null): array
 {
     $name = trim((string) ($input['location_name'] ?? ''));
-    $address = trim((string) ($input['location_address'] ?? ''));
     $description = trim((string) ($input['location_description'] ?? ''));
-    $category = (string) ($input['location_category'] ?? 'other');
 
     if ($name === '') {
         jsonError('Give the pin a name.');
@@ -76,20 +73,8 @@ function pinValidateInput(PDO $pdo, array $input, array $categories, array $room
         jsonError('The pin name must be 120 characters or fewer.');
     }
 
-    if ($address === '') {
-        jsonError('Add an address or campus location.');
-    }
-
-    if (pinTextLength($address) > 255) {
-        jsonError('The address must be 255 characters or fewer.');
-    }
-
     if (pinTextLength($description) > 500) {
         jsonError('The description must be 500 characters or fewer.');
-    }
-
-    if (!in_array($category, $categories, true)) {
-        jsonError('Choose a valid category.');
     }
 
     $latitude = filter_var($input['latitude'] ?? null, FILTER_VALIDATE_FLOAT);
@@ -175,8 +160,8 @@ function pinValidateInput(PDO $pdo, array $input, array $categories, array $room
         'location_name'        => $name,
         'location_slug'        => pinUniqueSlug($pdo, $name, $ignoreLocationId),
         'location_description' => $description !== '' ? $description : null,
-        'location_address'     => $address,
-        'location_category'    => $category,
+        'location_address'     => $rooms[0]['room_label'],
+        'location_category'    => 'school',
         'latitude'             => (float) $latitude,
         'longitude'            => (float) $longitude,
         'rooms'                => $rooms,
@@ -352,7 +337,7 @@ switch ($method) {
         requireApiCsrf();
 
         $input = apiInput();
-        $data = pinValidateInput($pdo, $input, $categories, $roomTypes);
+        $data = pinValidateInput($pdo, $input, $roomTypes);
 
         $pdo->beginTransaction();
 
@@ -445,7 +430,7 @@ switch ($method) {
             jsonError('That pin does not exist or is not yours to edit.', 404);
         }
 
-        $data = pinValidateInput($pdo, $input, $categories, $roomTypes, $locationId);
+        $data = pinValidateInput($pdo, $input, $roomTypes, $locationId);
 
         $nextStatus = in_array($existing['location_status'], ['archived', 'flagged'], true)
             ? 'pending'
