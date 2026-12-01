@@ -81,6 +81,17 @@ function requireApiLogin(): void
     $_SESSION['last_activity'] = time();
 }
 
+function requireApiRole(array $roles): void
+{
+    if (!isset($_SESSION['user_id'])) {
+        jsonError('Please sign in to continue.', 401);
+    }
+
+    if (!in_array($_SESSION['user_role'] ?? null, $roles, true)) {
+        jsonError('You do not have permission to do that.', 403);
+    }
+}
+
 function requireApiCsrf(): void
 {
     $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? $_POST['csrf_token'] ?? '';

@@ -1,0 +1,432 @@
+(() => {
+    'use strict';
+
+    const config = window.EW_MANAGER_CONFIG || {};
+    const API_BASE = config.apiBase || '';
+    const CSRF_TOKEN = config.csrfToken || '';
+    const APP_BASE = config.appBase || '';
+
+    const ROOM_LABELS = {
+        mens: "Men's",
+        womens: "Women's",
+        all_gender: 'All-gender',
+        family: 'Family'
+    };
+
+    const STATUS_LABELS = {
+        pending: 'Pending review',
+        active: 'Active',
+        flagged: 'Flagged',
+        archived: 'Denied'
+    };
+
+    const STATUS_CLASSES = {
+        pending: 'text-bg-warning',
+        active: 'text-bg-success',
+        flagged: 'text-bg-danger',
+        archived: 'text-bg-secondary'
+    };
+
+    const state = {
+        pins: [],
+        editingId: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    const pinsTableBody = $('pinsTableBody');
+    const pinAlert = $('pinAlert');
+    const roomEditor = $('roomEditor');
+    const pinForm = $('pinForm');
+    const pinModalElement = $('pinModal');
+    const pinModal = new bootstrap.Modal(pinModalElement);
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        })[character]);
+    }
+
+    function formatDate(value) {
+        if (!value) {
+            return '—';
+        }
+
+        const date = new Date(String(value).replace(' ', 'T'));
+
+        if (Number.isNaN(date.getTime())) {
+            return String(value);
+        }
+
+        return new Intl.DateTimeFormat(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit'
+        }).format(date);
+    }
+
+    function statusBadge(status) {
+        const label = STATUS_LABELS[status] || status;
+        const variant = STATUS_CLASSES[status] || 'text-bg-secondary';
+
+        return `<span class="badge ${variant}">${escapeHtml(label)}</span>`;
+    }
+
+    function showAlert(message, variant = 'danger') {
+        pinAlert.innerHTML = `
+            <div class="alert alert-${variant} alert-dismissible fade show" role="alert">
+                ${escapeHtml(message)}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        `;
+    }
+
+    function clearAlert() {
+        pinAlert.innerHTML = '';
+    }
+
+    function showToast(message, variant = 'dark') {
+        const container = $('toastContainer');
+        const id = `toast-${Date.now()}`;
+        const html = `
+            <div id="${id}" class="toast align-items-center text-bg-${variant} border-0" role="status" aria-live="polite" aria-atomic="true">
+                <div class="d-flex">
+                    <div class="toast-body">${escapeHtml(message)}</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        `;
+
+        container.insertAdjacentHTML('beforeend', html);
+
+        const element = document.getElementById(id);
+        const toast = new bootstrap.Toast(element, { delay: 4000 });
+
+        element.addEventListener('hidden.bs.toast', () => element.remove());
+        toast.show();
+    }
+
+    async function apiRequest(url, options = {}) {
+        const response = await fetch(url, {
+            ...options,
+            headers: {
+                Accept: 'application/json',
+                ...(options.headers || {})
+            },
+            credentials: 'same-origin'
+        });
+
+        if (response.status === 401) {
+            window.location.href = `${APP_BASE}/index.php`;
+            return null;
+        }
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok || !data || !data.ok) {
+            throw new Error((data && data.error) || 'The request could not be completed.');
+        }
+
+        return data;
+    }
+
+    function roomSummary(pin) {
+        const rooms = Array.isArray(pin.rooms) ? pin.rooms : [];
+
+        if (rooms.length === 0) {
+            return '<span class="text-muted">No rooms</span>';
+        }
+
+        return rooms.map((room) => {
+            const type = ROOM_LABELS[room.room_type] || room.room_type;
+            const details = [room.room_label, room.room_floor].filter(Boolean).join(' · ');
+
+            return `<div class="small">${escapeHtml(type)} — ${escapeHtml(details)}</div>`;
+        }).join('');
+    }
+
+    function renderPins() {
+        if (state.pins.length === 0) {
+            pinsTableBody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">
+                        No pins yet. Add your first comfort room pin.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        pinsTableBody.innerHTML = state.pins.map((pin) => {
+            const rejection = pin.location_status === 'archived' && pin.rejection_reason
+                ? `<div class="small text-danger mt-1">${escapeHtml(pin.rejection_reason)}</div>`
+                : '';
+
+            return `
+                <tr>
+                    <td>
+                        <div class="fw-semibold">${escapeHtml(pin.location_name)}</div>
+                        ${pin.location_description
+                            ? `<div class="small text-muted">${escapeHtml(pin.location_description)}</div>`
+                            : ''}
+                    </td>
+                    <td class="text-capitalize">${escapeHtml(pin.location_category)}</td>
+                    <td class="small">${escapeHtml(pin.location_address)}</td>
+                    <td>${roomSummary(pin)}</td>
+                    <td>${statusBadge(pin.location_status)}${rejection}</td>
+                    <td class="small text-muted">${escapeHtml(formatDate(pin.updated_at))}</td>
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-sm btn-outline-dark" data-action="edit" data-location-id="${pin.location_id}">
+                            ${pin.location_status === 'archived' ? 'Edit &amp; resubmit' : 'Edit'}
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-action="delete" data-location-id="${pin.location_id}">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    async function loadPins() {
+        pinsTableBody.innerHTML = `
+            <tr>
+                <td colspan="7" class="text-center text-muted py-4">Loading pins…</td>
+            </tr>
+        `;
+
+        try {
+            const data = await apiRequest(`${API_BASE}/manager-pins.php`);
+            state.pins = data.pins || [];
+            renderPins();
+        } catch (error) {
+            pinsTableBody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center text-danger py-4">${escapeHtml(error.message)}</td>
+                </tr>
+            `;
+        }
+    }
+
+    function addRoomRow(room = {}) {
+        const row = document.createElement('div');
+        row.className = 'room-editor-row';
+        row.dataset.roomRow = '';
+
+        row.innerHTML = `
+            <input type="hidden" data-room-id value="${room.comfort_room_id ? Number(room.comfort_room_id) : ''}">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small mb-1">Room type</label>
+                    <select class="form-select form-select-sm" data-room-type>
+                        ${Object.entries(ROOM_LABELS).map(([value, label]) => `
+                            <option value="${value}" ${room.room_type === value ? 'selected' : ''}>${escapeHtml(label)}</option>
+                        `).join('')}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small mb-1">Building / label</label>
+                    <input class="form-control form-control-sm" data-room-label maxlength="60"
+                           value="${escapeHtml(room.room_label || '')}" placeholder="e.g. Main Building">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-1">Floor <span class="text-muted">(optional)</span></label>
+                    <input class="form-control form-control-sm" data-room-floor maxlength="30"
+                           value="${escapeHtml(room.room_floor || '')}" placeholder="e.g. Ground floor">
+                </div>
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-sm btn-outline-danger w-100" data-remove-room>Remove</button>
+                </div>
+            </div>
+        `;
+
+        roomEditor.appendChild(row);
+    }
+
+    function resetForm() {
+        state.editingId = null;
+        pinForm.reset();
+        $('pinLocationId').value = '';
+        $('pinModalTitle').textContent = 'Add comfort room pin';
+        $('pinModalSubtitle').textContent = 'Saves as pending for administrator review.';
+        $('locationCategory').value = 'school';
+        $('locationLatitude').value = '8.360105';
+        $('locationLongitude').value = '124.868165';
+        $('pinFormError').classList.add('d-none');
+        roomEditor.innerHTML = '';
+        addRoomRow();
+    }
+
+    function openCreate() {
+        clearAlert();
+        resetForm();
+        pinModal.show();
+    }
+
+    function openEdit(pin) {
+        clearAlert();
+        resetForm();
+
+        state.editingId = pin.location_id;
+        $('pinLocationId').value = String(pin.location_id);
+        $('pinModalTitle').textContent = 'Edit comfort room pin';
+        $('pinModalSubtitle').textContent = pin.location_status === 'archived'
+            ? 'Saving will resubmit this pin for administrator review.'
+            : 'Changes to an approved pin stay live.';
+        $('locationName').value = pin.location_name || '';
+        $('locationCategory').value = pin.location_category || 'other';
+        $('locationAddress').value = pin.location_address || '';
+        $('locationDescription').value = pin.location_description || '';
+        $('locationLatitude').value = pin.latitude;
+        $('locationLongitude').value = pin.longitude;
+
+        roomEditor.innerHTML = '';
+
+        if (Array.isArray(pin.rooms) && pin.rooms.length > 0) {
+            pin.rooms.forEach((room) => addRoomRow(room));
+        } else {
+            addRoomRow();
+        }
+
+        pinModal.show();
+    }
+
+    function collectRooms() {
+        return Array.from(roomEditor.querySelectorAll('[data-room-row]')).map((row) => {
+            const roomId = row.querySelector('[data-room-id]').value;
+
+            return {
+                comfort_room_id: roomId ? Number(roomId) : undefined,
+                room_type: row.querySelector('[data-room-type]').value,
+                room_label: row.querySelector('[data-room-label]').value.trim(),
+                room_floor: row.querySelector('[data-room-floor]').value.trim()
+            };
+        });
+    }
+
+    function setSubmitting(isSubmitting) {
+        $('pinSubmitBtn').disabled = isSubmitting;
+        $('pinSubmitBtn').textContent = isSubmitting ? 'Saving…' : 'Save pin';
+    }
+
+    pinForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const errorBox = $('pinFormError');
+        errorBox.classList.add('d-none');
+
+        const rooms = collectRooms();
+
+        if (rooms.length === 0) {
+            errorBox.textContent = 'Add at least one comfort room.';
+            errorBox.classList.remove('d-none');
+            return;
+        }
+
+        const payload = {
+            location_name: $('locationName').value.trim(),
+            location_category: $('locationCategory').value,
+            location_address: $('locationAddress').value.trim(),
+            location_description: $('locationDescription').value.trim(),
+            latitude: $('locationLatitude').value,
+            longitude: $('locationLongitude').value,
+            rooms
+        };
+
+        const isEdit = state.editingId !== null;
+        const url = isEdit
+            ? `${API_BASE}/manager-pins.php?location_id=${encodeURIComponent(state.editingId)}`
+            : `${API_BASE}/manager-pins.php`;
+
+        setSubmitting(true);
+
+        try {
+            await apiRequest(url, {
+                method: isEdit ? 'PATCH' : 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': CSRF_TOKEN
+                },
+                body: JSON.stringify(payload)
+            });
+
+            pinModal.hide();
+            showToast(isEdit ? 'Pin updated.' : 'Pin submitted for admin review.', 'success');
+            await loadPins();
+        } catch (error) {
+            errorBox.textContent = error.message;
+            errorBox.classList.remove('d-none');
+        } finally {
+            setSubmitting(false);
+        }
+    });
+
+    roomEditor.addEventListener('click', (event) => {
+        const removeButton = event.target.closest('[data-remove-room]');
+
+        if (!removeButton) {
+            return;
+        }
+
+        if (roomEditor.querySelectorAll('[data-room-row]').length <= 1) {
+            showToast('Keep at least one comfort room on the pin.', 'warning');
+            return;
+        }
+
+        removeButton.closest('[data-room-row]').remove();
+    });
+
+    pinsTableBody.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-action]');
+
+        if (!button) {
+            return;
+        }
+
+        const locationId = Number(button.dataset.locationId);
+        const pin = state.pins.find((item) => item.location_id === locationId);
+
+        if (!pin) {
+            return;
+        }
+
+        if (button.dataset.action === 'edit') {
+            openEdit(pin);
+            return;
+        }
+
+        if (button.dataset.action === 'delete') {
+            if (!window.confirm(`Delete "${pin.location_name}" and all of its rooms and ratings?`)) {
+                return;
+            }
+
+            try {
+                await apiRequest(`${API_BASE}/manager-pins.php?location_id=${encodeURIComponent(locationId)}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': CSRF_TOKEN
+                    },
+                    body: JSON.stringify({ location_id: locationId })
+                });
+
+                showToast('Pin deleted.', 'success');
+                await loadPins();
+            } catch (error) {
+                showAlert(error.message);
+            }
+        }
+    });
+
+    $('addPinBtn').addEventListener('click', openCreate);
+    $('addRoomBtn').addEventListener('click', () => addRoomRow());
+    $('refreshPinsBtn').addEventListener('click', loadPins);
+
+    loadPins();
+})();

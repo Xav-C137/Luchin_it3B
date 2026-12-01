@@ -17,10 +17,10 @@ $queryFloat = static function (string $key, float $default): float {
     return $value === false ? $default : (float) $value;
 };
 
-$south = max(-90.0, min(90.0, $queryFloat('south', 14.40)));
-$north = max(-90.0, min(90.0, $queryFloat('north', 14.80)));
-$west  = max(-180.0, min(180.0, $queryFloat('west', 120.85)));
-$east  = max(-180.0, min(180.0, $queryFloat('east', 121.20)));
+$south = max(-90.0, min(90.0, $queryFloat('south', 8.31)));
+$north = max(-90.0, min(90.0, $queryFloat('north', 8.41)));
+$west  = max(-180.0, min(180.0, $queryFloat('west', 124.82)));
+$east  = max(-180.0, min(180.0, $queryFloat('east', 124.92)));
 
 if ($south > $north || $west > $east) {
     jsonError('Invalid map bounds.');

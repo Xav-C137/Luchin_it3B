@@ -5,6 +5,7 @@ requireRole('admin');
 
 $section = $_GET['section'] ?? '';
 $action  = $_GET['action'] ?? '';
+$csrfToken = generateCsrfToken();
 
 logActivity(   
     $pdo,
@@ -117,6 +118,12 @@ if ($action === 'export' && $section === 'activity-logs') {
         <li class="nav-item">
             <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-sessions" type="button">User sessions</button>
         </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-pins" type="button">
+                Comfort room pins
+                <span class="badge text-bg-warning d-none" id="pendingPinsCount">0</span>
+            </button>
+        </li>
     </ul>
 
     <div class="tab-content">
@@ -200,11 +207,91 @@ if ($action === 'export' && $section === 'activity-logs') {
             </div>
         </div>
 
+        <!-- Comfort room pins -->
+        <div class="tab-pane fade" id="tab-pins">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-3">
+                <div>
+                    <h6 class="mb-0">Manager-submitted pins</h6>
+                    <div class="small text-muted">
+                        Approve a pin to publish it on the map, or deny it with a reason.
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <label class="small text-muted mb-0" for="pinsStatusFilter">Status</label>
+                    <select class="form-select form-select-sm w-auto" id="pinsStatusFilter">
+                        <option value="pending" selected>Pending review</option>
+                        <option value="">All pins</option>
+                        <option value="active">Active</option>
+                        <option value="archived">Denied</option>
+                        <option value="flagged">Flagged</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-outline-dark" id="refreshPinsBtn">Refresh</button>
+                </div>
+            </div>
+
+            <div id="pinsAlert"></div>
+
+            <div class="table-responsive">
+                <table class="table table-striped table-sm align-middle" id="pinsTable">
+                    <thead>
+                        <tr>
+                            <th>Pin</th>
+                            <th>Submitted by</th>
+                            <th>Rooms</th>
+                            <th>Status</th>
+                            <th>Updated</th>
+                            <th class="text-end">Review</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pinsTableBody">
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">Loading pins…</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="modal fade" id="denyPinModal" tabindex="-1" aria-labelledby="denyPinModalTitle" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="denyPinForm">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="denyPinModalTitle">Deny pin</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-danger d-none" id="denyPinError" role="alert"></div>
+                        <input type="hidden" id="denyPinLocationId">
+                        <p class="small text-muted" id="denyPinSummary"></p>
+                        <label class="form-label" for="denyPinReason">
+                            Reason <span class="text-muted fw-normal">(optional, shown to the manager)</span>
+                        </label>
+                        <textarea class="form-control" id="denyPinReason" rows="3" maxlength="500"
+                                  placeholder="e.g. The pin is outside the campus boundary."></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger" id="denyPinSubmitBtn">Deny pin</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
     <script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/2.1.8/js/dataTables.bootstrap5.min.js"></script>
+    <script>
+        window.EW_ADMIN_CONFIG = {
+            apiBase: <?= json_encode(BASE_URL . '/app/api', JSON_UNESCAPED_SLASHES) ?>,
+            appBase: <?= json_encode(BASE_URL, JSON_UNESCAPED_SLASHES) ?>,
+            csrfToken: <?= json_encode($csrfToken, JSON_UNESCAPED_SLASHES) ?>
+        };
+    </script>
+    <script src="<?= BASE_URL ?>/assets/js/admin-pins.js"></script>
     <script>
         const logsTable     = new DataTable('#logsTable',     { pageLength: 25, order: [] });
         const sessionsTable = new DataTable('#sessionsTable', { pageLength: 25, order: [] });

@@ -44,7 +44,7 @@
     const map = L.map('map', {
         zoomControl: true,
         preferCanvas: true
-    }).setView([14.5995, 120.9842], 12);
+    }).setView([8.360105, 124.868165], 18);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
