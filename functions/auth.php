@@ -56,10 +56,12 @@ function requireLogin() {
 function requireRole($role) {
     requireLogin();
 
-    // if($_SESSION['user_role'] !== $role) {
-    //     http_response_code(403);
-    //     die('Access Denied.');
-    // }
+    $allowedRoles = is_array($role) ? $role : [$role];
+
+    if (!in_array($_SESSION['user_role'] ?? null, $allowedRoles, true)) {
+        http_response_code(403);
+        die('Access Denied.');
+    }
 }
 
 ?>

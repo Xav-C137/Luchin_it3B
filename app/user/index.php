@@ -7,7 +7,7 @@ logActivity(
     $pdo,
     $_SESSION['user_id'],
     $_SESSION['user_email'],
-    'view_activity_logs',
+    'view_user_dashboard',
     'success'
 );
 

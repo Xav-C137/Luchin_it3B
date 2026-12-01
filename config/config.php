@@ -1,6 +1,33 @@
 <?php
 session_start();
 
+$autoload = __DIR__ . '/../vendor/autoload.php';
+
+if (is_file($autoload)) {
+    require_once $autoload;
+}
+
+if (class_exists('Dotenv\Dotenv')) {
+    $dotenv = Dotenv\Dotenv::createImmutable(dirname(__DIR__));
+    $dotenv->safeLoad();
+}
+
+/**
+ * Read configuration from the environment, falling back to a default.
+ */
+$env = static function (string $key, string $default = ''): string {
+    $value = $_ENV[$key] ?? $_SERVER[$key] ?? getenv($key);
+
+    return ($value === false || $value === null) ? $default : (string) $value;
+};
+
+define('BASE_URL', rtrim($env('APP_URL', 'http://localhost/dev/it3b.1'), '/'));
+
+define('DB_HOST', $env('DB_HOST', 'localhost'));
+define('DB_NAME', $env('DB_NAME', 'it3b.1'));
+define('DB_USER', $env('DB_USER', 'root'));
+define('DB_PASS', $env('DB_PASS', ''));
+
 require_once(__DIR__ . '/../functions/activity.php');
 require_once(__DIR__ . '/../functions/auth.php');
 require_once(__DIR__ . '/../functions/redirect.php');
@@ -8,21 +35,16 @@ require_once(__DIR__ . '/../functions/sessions.php');
 require_once(__DIR__ . '/../functions/csrf.php');
 require_once(__DIR__ . '/../functions/csv.php');
 
-define('BASE_URL', 'http://localhost/dev/it3b.1');
-
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'it3b.1');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-
-
 try {
-        $pdo = new PDO(
-            "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME, DB_USER, DB_PASS,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
-        
-} catch(PDOException $e) {
+    $pdo = new PDO(
+        "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4",
+        DB_USER,
+        DB_PASS,
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]
+    );
+} catch (PDOException $e) {
     die("Connection failed: " . $e->getMessage());
 }
-?>

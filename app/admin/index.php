@@ -46,19 +46,27 @@ $stmt = $pdo->query("
 $sessions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 function formatDuration($seconds): string {
-    $seconds = (int) $seconds;
-    return sprintf('%02d:%02d:%02d',
+    $seconds = max(0, (int) $seconds);
+
+    return sprintf(
+        '%02d:%02d:%02d',
         intdiv($seconds, 3600),
         intdiv($seconds % 3600, 60),
         $seconds % 60
     );
 }
 
-if($action==='export'){
-    if($section==='activity-logs'){
-
+if ($action === 'export' && $section === 'activity-logs') {
     $stmt = $pdo->query("
-        SELECT *
+        SELECT
+            activity_log_id,
+            user_id,
+            user_email,
+            activity_log_action,
+            activity_log_status,
+            activity_log_ip_address,
+            activity_log_user_agent,
+            activity_log_created_at
         FROM activity_logs
         ORDER BY activity_log_created_at DESC
     ");
@@ -73,37 +81,16 @@ if($action==='export'){
         'success'
     );
 
-    foreach ($rows as &$r) {
-        $r['session_end'] = $r['session_end'] ?? 'Active';
-
-        if ($r['session_duration'] !== null) {
-            $s = (int)$r['session_duration'];
-            $r['session_duration'] = $s;
-            $hours = floor($s, 3600);
-            $minutes = floor($s % 3600, 60);
-            $seconds = $s % 60;
-            $r['session_duration'] = sprintf('%02d:%02d:%02d', $hours, $minutes, $seconds);
-        } else {
-            $r['session_duration'] = 'Active';
-        }
-    }
-
-    unset($r);
-
-    exportCsv('user_sessions', [
-        'Session ID',
+    exportCsv('activity_logs', [
+        'Record ID',
         'User ID',
         'User Email',
-        'User Role',
-        'Started',
-        'Ended',
-        'Duration',
-        'Status'
-    ], $rows
-    );
-
-    }
-
+        'Action',
+        'Status',
+        'IP Address',
+        'User Agent',
+        'Date & Time'
+    ], $rows);
 }
 
 ?>
@@ -231,73 +218,4 @@ if($action==='export'){
         });
     </script>
 </body>
-</html>
-        <div class="tab-content">
-            <div class="tab-pane fade show active" id="tab-logs">
-            <thead>
-                <tr>
-                    <th>Record_ID</th>
-                    <th>User ID</th>
-                    <th>User Email</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                    <th>IP Address</th>
-                    <th>User Agent</th>
-                    <th>Date & Time</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach($activities as $activity):?>
-                    <tr>
-                        <td><?=htmlspecialchars($activity['activity_log_id'])?></td>
-                        <td><?=htmlspecialchars($activity['user_id'])?></td>
-                        <td><?=htmlspecialchars($activity['user_email'])?></td>
-                        <td><?=htmlspecialchars($activity['activity_log_action'])?></td>
-                        <td><?=htmlspecialchars($activity['activity_log_status'])?></td>
-                        <td><?=htmlspecialchars($activity['activity_log_ip_address'])?></td>
-                        <td><?=htmlspecialchars($activity['activity_log_user_agent'])?></td>
-                        <td><?=htmlspecialchars($activity['activity_log_created_at'])?></td>
-                    </tr>
-                <?php endforeach;?>
-            </tbody>
-            </div>
-
-            <div class="tab-pane fade" id="tab-sessions">
-            <table id="sessionsTable" class="table table-striped">
-            <thead>
-                <tr>
-                    <th>Session ID</th><th>User</th><th>Role</th>
-                    <th>Started</th><th>Ended</th><th>Duration</th><th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php foreach ($sessions as $s): ?>
-                <?php $open = $s['session_end'] === null; ?>
-                <tr>
-                    <td><?= htmlspecialchars($s['session_id']) ?></td>
-                  <td><?= htmlspecialchars($s['user_username'] ?? 'Deleted user') ?><br>
-                      <small class="text-muted"><?= htmlspecialchars($s['user_email'] ?? '') ?></small></td>
-                  <td><?= htmlspecialchars($s['user_role'] ?? '') ?></td>
-                  <td><?= htmlspecialchars($s['session_start']) ?></td>
-                  <td><?= $open ? '—' : htmlspecialchars($s['session_end']) ?></td>
-                  <td><?= gmdate('H:i:s', (int) $s['duration_seconds']) ?></td>
-                  <td><span class="badge <?= $open ? 'text-bg-success' : 'text-bg-secondary' ?>">
-                      <?= $open ? 'Active' : 'Ended' ?></span></td>
-              </tr>
-          <?php endforeach; ?>
-          </tbody>
-      </table>
-  </div>
-</div>
-        </table>
-    </body>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
-<script>
-    // Function to refresh the page every 5 seconds
-    new DataTable('#example', {
-        scrollY: '400px',
-        autoWidth: false,
-    })
-</script>
 </html>
