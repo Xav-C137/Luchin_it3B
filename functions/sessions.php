@@ -74,11 +74,8 @@ function hasActiveUserSession($pdo, $user_id) {
 function checkSessionTimeout() {
     global $pdo;
 
-    // Timeout variable
-    // 10 seconds for testing
-    // 1800s = 30 minutes
-
-    $timeout = 1800;
+    // 1800s = 30 minutes of inactivity
+    $timeout = defined('SESSION_TIMEOUT') ? SESSION_TIMEOUT : 1800;
 
     if(isset($_SESSION['last_activity'])) {
 

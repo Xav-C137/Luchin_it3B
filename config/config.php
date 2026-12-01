@@ -28,6 +28,9 @@ define('DB_NAME', $env('DB_NAME', 'it3b.1'));
 define('DB_USER', $env('DB_USER', 'root'));
 define('DB_PASS', $env('DB_PASS', ''));
 
+// 30 minutes of inactivity before a session is closed.
+define('SESSION_TIMEOUT', 1800);
+
 require_once(__DIR__ . '/../functions/activity.php');
 require_once(__DIR__ . '/../functions/auth.php');
 require_once(__DIR__ . '/../functions/redirect.php');

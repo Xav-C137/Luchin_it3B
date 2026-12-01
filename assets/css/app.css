@@ -1,0 +1,198 @@
+:root {
+    --ew-ink: #1f2328;
+    --ew-paper: #f4f1ea;
+    --ew-line: #e3ddd2;
+}
+
+html,
+body {
+    height: 100%;
+}
+
+body.ew-body {
+    overflow: hidden;
+    background: var(--ew-paper);
+    color: var(--ew-ink);
+}
+
+.ew-navbar {
+    flex: 0 0 auto;
+    z-index: 1000;
+}
+
+.map-shell {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+#map {
+    position: absolute;
+    inset: 0;
+    background: #d9d5cc;
+    font-family: inherit;
+}
+
+.map-toolbar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 850;
+}
+
+.map-status {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 850;
+    font-weight: 500;
+}
+
+.map-legend {
+    position: absolute;
+    bottom: 16px;
+    left: 12px;
+    z-index: 850;
+    padding: 0.5rem 0.75rem;
+}
+
+.legend-dot {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-right: 0.2rem;
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+/* Location detail panel */
+.location-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(420px, 100vw);
+    z-index: 900;
+    overflow-y: auto;
+    background: #fff;
+    transform: translateX(105%);
+    transition: transform 0.25s ease;
+}
+
+.location-panel.open {
+    transform: translateX(0);
+}
+
+.panel-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #fff;
+}
+
+/* Map pins */
+.ew-pin-wrap {
+    background: transparent;
+    border: 0;
+}
+
+.ew-pin {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.ew-cluster-wrap {
+    background: transparent;
+    border: 0;
+}
+
+/* Room cards */
+.room-card {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.65rem;
+    padding: 0.75rem;
+    border: 1px solid var(--ew-line);
+    border-radius: 0.75rem;
+    background: #fbfaf7;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.room-card:hover,
+.room-card:focus-visible {
+    border-color: var(--ew-ink);
+    box-shadow: 0 0 0 0.15rem rgba(31, 35, 40, 0.08);
+    transform: translateY(-1px);
+}
+
+.room-type {
+    color: #6c757d;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.room-score {
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.room-note {
+    margin: 0.5rem 0 0;
+    padding-left: 0.6rem;
+    border-left: 3px solid var(--ew-line);
+    color: #4b4b4b;
+    font-style: italic;
+}
+
+.ew-cluster-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #1f2328;
+    color: #fff;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* Leaflet controls should sit below the panel and Bootstrap modals */
+.leaflet-top,
+.leaflet-bottom {
+    z-index: 800;
+}
+
+@media (max-width: 575.98px) {
+    .map-toolbar {
+        right: 12px;
+        left: 12px;
+    }
+
+    .map-status {
+        top: auto;
+        right: 12px;
+        bottom: 16px;
+    }
+
+    .map-legend {
+        display: none;
+    }
+}

@@ -1,5 +1,5 @@
 <?php
-require_once 'config/config.php';   
+require_once __DIR__ . '/config/config.php';
 
 if(isset($_SESSION['user_id'])) {
     header('Location: ' . BASE_URL . '/app/' . $_SESSION['user_role'] . '/index.php');
@@ -46,7 +46,11 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 echo 'This account is already logged in from another device.';
                 $error = 'This account is already logged in from another device.';
-                
+
+                } elseif ($result==='suspended') {
+
+                $error = 'This account is suspended. Contact an administrator.';
+
                 } else {
                 $error = 'Invalid login credentials.';
             }
