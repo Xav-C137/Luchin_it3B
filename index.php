@@ -325,6 +325,12 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
               </button>
             </div>
 
+            <hr>
+            <a href="<?= BASE_URL ?>/auth/google-redirect.php"
+              style="display:inline-block;padding:10px 16px;background:#4285F4;color:#fff;text-decoration:none;border-radius:4px;">
+                    Sign in with Google
+            </a>
+
             <!-- Inline Status Feedback -->
             <?php if (isset($_GET['timeout'])): ?>
             <div role="status" class="alert ew-alert ew-alert-info d-flex align-items-center gap-2">
@@ -537,5 +543,8 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
     })();
   </script>
+  <?php if (($_GET['error'] ?? '') === 'oauth'): ?>
+        <p style="color:red;">Google sign-in failed. Please try again.</p>
+    <?php endif; ?>
 </body>
 </html>
