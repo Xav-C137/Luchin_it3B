@@ -2,7 +2,9 @@
 require_once __DIR__ . '/_bootstrap.php';
 
 requireApiMethod('GET');
-requireApiLogin();
+
+// Public, read-only endpoint: guests can browse locations, scores, and visible
+// review notes. Writing ratings is protected separately in ratings.php.
 
 /**
  * Read a float from the query string, falling back to a default.

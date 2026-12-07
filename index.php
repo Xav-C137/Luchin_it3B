@@ -72,10 +72,6 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
   <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
   <style>
-    #panelContent .room-card { cursor: default; pointer-events: none; }
-    #panelContent .room-card .btn { display: none; }
-  </style>
-  <style>
     /* ---- Theme tokens ---- */
     :root {
       --ew-primary: #004526;
@@ -354,7 +350,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 
   <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
 
-  <!-- Needed because map.js builds the modal at startup. Guests can never open it. -->
+  <!-- map.js initializes this modal at startup. Guests see the sign-in prompt instead. -->
 <div class="modal fade" id="ratingModal" tabindex="-1" aria-labelledby="ratingModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -437,6 +433,25 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 </div>
 
+  <!-- Shown by map.js in read-only mode when a guest tries to rate a room. -->
+  <div class="modal fade" id="signInPrompt" tabindex="-1" aria-labelledby="signInPromptTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="signInPromptTitle">Sign in to rate</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-0">Reviews and scores are visible to everyone. Sign in to rate a restroom and add your own note.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Not now</button>
+          <a href="#login-form" class="btn btn-dark" id="signInPromptAction">Sign in to rate</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
@@ -447,14 +462,28 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
       readOnly: true
     };
   </script>
-  <script>
-    // View-only: map.js opens the rating modal from a click inside #panelContent.
-    // A capture-phase listener registered first stops that click from ever reaching it.
-    document.getElementById('panelContent').addEventListener('click', function (e) {
-      e.stopPropagation();
-    }, true);
-  </script>
   <script src="<?= BASE_URL ?>/assets/js/map.js"></script>
+
+  <script>
+    (function () {
+      var signInPrompt = document.getElementById('signInPrompt');
+      var signInAction = document.getElementById('signInPromptAction');
+
+      if (signInPrompt && signInAction) {
+        signInAction.addEventListener('click', function () {
+          bootstrap.Modal.getOrCreateInstance(signInPrompt).hide();
+
+          window.setTimeout(function () {
+            var username = document.getElementById('username-input');
+
+            if (username) {
+              username.focus({ preventScroll: true });
+            }
+          }, 300);
+        });
+      }
+    })();
+  </script>
 
   <script>
     (function () {

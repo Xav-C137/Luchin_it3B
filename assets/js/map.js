@@ -7,7 +7,7 @@
     const CSRF_TOKEN = config.csrfToken || '';
 
     const LOGIN_URL = config.loginUrl || `${APP_BASE}/index.php`;
-    const READ_ONLY = config.readOnly !== false;
+    const READ_ONLY = config.readOnly === true;
 
     const ROOM_LABELS = {
         mens: "Men's",
@@ -286,6 +286,7 @@
                 const note = room.latest_note
                     ? `<p class="room-note">“${escapeHtml(room.latest_note)}”</p>`
                     : '';
+                const rateLabel = READ_ONLY ? 'Sign in to rate this room' : 'Rate this room';
 
                 html += `
                     <button type="button" class="room-card" data-room-id="${Number(room.comfort_room_id)}">
@@ -301,7 +302,7 @@
                         </div>
                         ${note}
                         <div class="small text-muted mt-2">Last rated ${escapeHtml(formatDate(room.last_rated_at))}</div>
-                        <span class="btn btn-sm btn-outline-dark mt-2">Rate this room</span>
+                        <span class="btn btn-sm btn-outline-dark mt-2">${rateLabel}</span>
                     </button>
                 `;
             });
@@ -355,6 +356,17 @@
 
         button.disabled = isSubmitting;
         button.textContent = isSubmitting ? 'Submitting…' : 'Submit rating';
+    }
+
+    function showSignInPrompt() {
+        const promptElement = $('signInPrompt');
+
+        if (promptElement && window.bootstrap && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(promptElement).show();
+            return;
+        }
+
+        window.location.href = LOGIN_URL;
     }
 
     function openRatingModal(roomId) {
@@ -479,9 +491,16 @@
     panelContent.addEventListener('click', (event) => {
         const card = event.target.closest('[data-room-id]');
 
-        if (card) {
-            openRatingModal(Number(card.dataset.roomId));
+        if (!card) {
+            return;
         }
+
+        if (READ_ONLY) {
+            showSignInPrompt();
+            return;
+        }
+
+        openRatingModal(Number(card.dataset.roomId));
     });
 
     $('panelClose').addEventListener('click', closePanel);
