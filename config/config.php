@@ -21,12 +21,18 @@ $env = static function (string $key, string $default = ''): string {
     return ($value === false || $value === null) ? $default : (string) $value;
 };
 
-    define('BASE_URL', rtrim($env('APP_URL', 'ics-dev.io/ewfactor'), '/'));
+define('BASE_URL', rtrim($env('APP_URL', 'ics-dev.io/ewfactor'), '/'));
 
-    define('DB_HOST', $env('DB_HOST', 'ftp.ics-dev.io'));
-    define('DB_NAME', $env('DB_NAME', 'u442411629_ew_db'));
-    define('DB_USER', $env('DB_USER', 'u442411629_dev_ew')); 
-    define('DB_PASS', $env('DB_PASS', '+G8Qc48FuIVY'));
+define('DB_HOST', $env('DB_HOST', 'ftp.ics-dev.io'));
+define('DB_NAME', $env('DB_NAME', 'u442411629_ew_db'));
+define('DB_USER', $env('DB_USER', 'u442411629_dev_ew')); 
+define('DB_PASS', $env('DB_PASS', '+G8Qc48FuIVY'));
+
+    // ---- Google OAuth ----
+
+define('GOOGLE_CLIENT_ID',     $_ENV['GOOGLE_CLIENT_ID']     ?? '');
+define('GOOGLE_CLIENT_SECRET', $_ENV['GOOGLE_CLIENT_SECRET'] ?? '');
+define('GOOGLE_REDIRECT_URI',  $_ENV['GOOGLE_REDIRECT_URI']  ?? BASE_URL . '/auth/google-callback.php');
 
 
 // 30 minutes of inactivity before a session is closed.
