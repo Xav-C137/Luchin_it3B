@@ -7,6 +7,10 @@ requireApiLogin();
 /**
  * Read a float from the query string, falling back to a default.
  */
+
+
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') { http_response_code(405); header('Allow: GET'); exit; }
+
 $queryFloat = static function (string $key, float $default): float {
     if (!isset($_GET[$key]) || $_GET[$key] === '') {
         return $default;

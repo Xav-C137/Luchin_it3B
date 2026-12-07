@@ -1,324 +1,463 @@
+<?php
+require_once __DIR__ . '/config/config.php';
+
+if(isset($_SESSION['user_id'])) {
+    header('Location: ' . BASE_URL . '/app/' . $_SESSION['user_role'] . '/index.php');
+    exit;
+}
+
+$error='';
+
+if($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $login = trim($_POST['login'] ?? '');
+    $password = $_POST['password'] ?? '';
+
+    $error = 'Invalid login credentials.';
+
+    requireCsrfToken();
+
+        if ($login === '' || $password === '') {
+            
+            // Log incomplete login attempt
+            logActivity($pdo,
+                null,
+                $login,
+                'login',
+                'failed'    
+            );
+
+        } else {
+
+            $result = loginUser($pdo, $login, $password);
+
+            if ($result===true){
+                // Log successful login attempt
+                logActivity(
+                $pdo,$_SESSION['user_id'],
+                $_SESSION['user_email'],
+                'login',
+                'success'
+                );
+
+            header('Location: ' . BASE_URL . '/app/' . $_SESSION['user_role'] . '/index.php');
+            exit;
+
+            } elseif ($result==='active_session'){
+
+                $error = 'This account is already logged in from another device.';
+
+                } elseif ($result==='suspended') {
+
+                $error = 'This account is suspended. Contact an administrator.';
+
+                } else {
+                $error = 'Invalid login credentials.';
+            }
+        }
+        
+}
+
+?>
 <!DOCTYPE html><html lang="en"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>EwFactorrrr!</title>
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
-globalThis.tailwind = globalThis.tailwind || {};
-globalThis.tailwind.config = {
-  darkMode: 'class',
-  theme: {
-    extend: {
-      colors: {
-        'accent': '#D97706',
-        'light-primary': '#004526',
-        'light-on-primary': '#FFFFFF',
-        'light-primary-container': '#1B5E3A',
-        'light-on-primary-container': '#92D5A8',
-        'light-secondary': '#4B6452',
-        'light-on-secondary': '#FFFFFF',
-        'light-secondary-container': '#CBE7D0',
-        'light-on-secondary-container': '#506856',
-        'light-tertiary': '#662731',
-        'light-on-tertiary': '#FFFFFF',
-        'light-tertiary-container': '#823D47',
-        'light-on-tertiary-container': '#FFB2BA',
-        'light-error': '#BA1A1A',
-        'light-on-error': '#FFFFFF',
-        'light-error-container': '#FFDAD6',
-        'light-on-error-container': '#93000A',
-        'light-background': '#F8FAF4',
-        'light-on-background': '#191C19',
-        'light-surface': '#F8FAF4',
-        'light-surface-dim': '#D8DBD5',
-        'light-surface-bright': '#F8FAF4',
-        'light-surface-container-lowest': '#FFFFFF',
-        'light-surface-container-low': '#F2F4EF',
-        'light-surface-container': '#ECEFE9',
-        'light-surface-container-high': '#E6E9E3',
-        'light-surface-container-highest': '#E1E3DE',
-        'light-on-surface': '#191C19',
-        'light-surface-variant': '#DCE5DB',
-        'light-on-surface-variant': '#404942',
-        'light-outline': '#707971',
-        'light-outline-variant': '#C0C9BF',
-        'light-inverse-surface': '#2E312E',
-        'light-inverse-on-surface': '#EFF2EC',
-        'light-inverse-primary': '#92D5A8',
-        'dark-primary': '#92D5A8',
-        'dark-on-primary': '#00391E',
-        'dark-primary-container': '#1B5E3A',
-        'dark-on-primary-container': '#92D5A8',
-        'dark-secondary': '#B2CDB7',
-        'dark-on-secondary': '#1E3526',
-        'dark-secondary-container': '#344C3B',
-        'dark-on-secondary-container': '#A1BCA6',
-        'dark-tertiary': '#FFB2BA',
-        'dark-on-tertiary': '#571C26',
-        'dark-tertiary-container': '#823D47',
-        'dark-on-tertiary-container': '#FFB2BA',
-        'dark-error': '#FFB4AB',
-        'dark-on-error': '#690005',
-        'dark-error-container': '#93000A',
-        'dark-on-error-container': '#FFDAD6',
-        'dark-background': '#111411',
-        'dark-on-background': '#E1E3DE',
-        'dark-surface': '#111411',
-        'dark-surface-dim': '#111411',
-        'dark-surface-bright': '#363A36',
-        'dark-surface-container-lowest': '#0B0F0C',
-        'dark-surface-container-low': '#191C19',
-        'dark-surface-container': '#1D201D',
-        'dark-surface-container-high': '#272B27',
-        'dark-surface-container-highest': '#323632',
-        'dark-on-surface': '#E1E3DE',
-        'dark-surface-variant': '#404942',
-        'dark-on-surface-variant': '#C0C9BF',
-        'dark-outline': '#8A938A',
-        'dark-outline-variant': '#404942',
-        'dark-inverse-surface': '#E1E3DE',
-        'dark-inverse-on-surface': '#2E312E',
-        'dark-inverse-primary': '#296A45',
-      },
-      borderRadius: {
-        'sm': '4px',
-        'DEFAULT': '6px',
-        'md': '12px',
-        'lg': '16px',
-        'xl': '24px',
-        'full': '9999px',
-      },
-      spacing: {
-        'gutter-xs': '4px',
-        'gutter-sm': '8px',
-        'gutter-md': '16px',
-        'gutter-lg': '24px',
-        'gutter-xl': '32px',
-        'section': '48px',
-        'page-margin': '24px',
-      },
-      fontFamily: {
-        'display': ['"Outfit"', 'sans-serif'],
-        'headline': ['"Outfit"', 'sans-serif'],
-        'title': ['"Instrument Sans"', 'sans-serif'],
-        'body': ['"Instrument Sans"', 'sans-serif'],
-        'label': ['"Instrument Sans"', 'sans-serif'],
-        'mono': ['"Source Code Pro"', 'monospace'],
-      },
-      fontSize: {
-        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '600' }],
-        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
-        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
-        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
-        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
-        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
-        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
-        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
-        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
-      },
-      transitionDuration: {
-        'state-change': '120ms',
-        'surface-enter': '240ms',
-      },
-      transitionDelay: {
-        'state-change': '0ms',
-        'surface-enter': '0ms',
-      },
-      transitionTimingFunction: {
-        'state-change': 'ease-out',
-        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
-      },
-    },
-  },
-};
-if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
-</script>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+  <link href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" rel="stylesheet" integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="anonymous">
+  <link href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" rel="stylesheet" integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="anonymous">
+  <link href="<?= BASE_URL ?>/assets/css/app.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;family=Outfit:wght@500;600;700&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
   <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+  <style>
+    #panelContent .room-card { cursor: default; pointer-events: none; }
+    #panelContent .room-card .btn { display: none; }
+  </style>
+  <style>
+    /* ---- Theme tokens ---- */
+    :root {
+      --ew-primary: #004526;
+      --ew-on-primary: #FFFFFF;
+      --ew-primary-container: #1B5E3A;
+      --ew-secondary-container: #CBE7D0;
+      --ew-on-secondary-container: #506856;
+      --ew-error: #BA1A1A;
+      --ew-error-container: #FFDAD6;
+      --ew-on-error-container: #93000A;
+      --ew-surface: #F8FAF4;
+      --ew-surface-lowest: #FFFFFF;
+      --ew-surface-low: #F2F4EF;
+      --ew-on-surface: #191C19;
+      --ew-on-surface-variant: #404942;
+      --ew-outline-variant: #C0C9BF;
+
+      --bs-body-font-family: "Instrument Sans", sans-serif;
+      --bs-body-bg: var(--ew-surface);
+      --bs-body-color: var(--ew-on-surface);
+      --bs-body-font-size: 14px;
+      --bs-body-line-height: 1.43;
+    }
+
+    body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+    /* Layout */
+    .ew-map-frame {
+      min-height: 380px;
+      border: 1px solid var(--ew-outline-variant);
+      border-radius: 12px;
+      background: var(--ew-surface-low);
+    }
+    @media (min-width: 992px) {
+      .ew-map-frame { min-height: 100%; }
+    }
+    .ew-login-col { background: var(--ew-surface); padding: 32px 24px; }
+    @media (min-width: 992px) {
+      .ew-login-col { padding: 48px; }
+    }
+    .ew-narrow { width: 100%; max-width: 28rem; margin-left: auto; margin-right: auto; }
+
+    /* Brand */
+    .ew-brand { color: var(--ew-on-surface); text-decoration: none; border-radius: 4px; }
+    .ew-brand:focus-visible,
+    .ew-link:focus-visible { outline: 2px solid var(--ew-primary); outline-offset: 2px; }
+    .ew-brand-icon {
+      width: 32px; height: 32px; border-radius: 6px;
+      background: var(--ew-primary); color: var(--ew-on-primary);
+    }
+    .ew-brand-name {
+      font-family: "Outfit", sans-serif; font-size: 16px; line-height: 24px;
+      font-weight: 600; letter-spacing: -0.025em;
+    }
+    .ew-mono {
+      font-family: "Source Code Pro", monospace; font-size: 12px; line-height: 16px;
+      font-weight: 500; letter-spacing: 0.2px; color: var(--ew-on-surface-variant);
+    }
+    .icon-18 { font-size: 18px; }
+
+    /* Typography */
+    .ew-display {
+      font-family: "Outfit", sans-serif; font-weight: 600; color: var(--ew-on-surface);
+      font-size: 30px; line-height: 36px; letter-spacing: -0.25px; text-wrap: balance;
+    }
+    @media (min-width: 992px) {
+      .ew-display { font-size: 40px; line-height: 46px; letter-spacing: -0.5px; }
+    }
+    .ew-lead { color: var(--ew-on-surface-variant); font-size: 14px; line-height: 20px; text-wrap: pretty; }
+    .ew-label {
+      font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.2px;
+      color: var(--ew-on-surface);
+    }
+    .ew-field-error {
+      font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.2px;
+      color: var(--ew-error);
+    }
+
+    /* Inputs */
+    .ew-input {
+      padding: 10px 14px 10px 40px;
+      border-radius: 6px;
+      background: var(--ew-surface-lowest);
+      border: 1px solid var(--ew-outline-variant);
+      color: var(--ew-on-surface);
+      font-size: 14px; line-height: 20px;
+      transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+    }
+    .ew-input.has-toggle { padding-right: 40px; }
+    .ew-input::placeholder { color: rgba(64, 73, 66, 0.6); }
+    .ew-input:focus {
+      background: var(--ew-surface-lowest);
+      color: var(--ew-on-surface);
+      border-color: var(--ew-primary);
+      box-shadow: 0 0 0 1px var(--ew-primary);
+    }
+    .ew-input-icon {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      color: var(--ew-on-surface-variant); pointer-events: none;
+    }
+    .ew-toggle-btn {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px;
+      background: transparent; color: var(--ew-on-surface-variant);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .ew-toggle-btn:hover { color: var(--ew-on-surface); }
+    .ew-toggle-btn:focus-visible { outline: 2px solid var(--ew-primary); }
+
+    /* Links + button */
+    .ew-link {
+      font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.2px;
+      color: var(--ew-primary); border-radius: 4px; text-decoration: none;
+    }
+    .ew-link:hover { color: var(--ew-primary); text-decoration: underline; }
+    .btn-ew {
+      --bs-btn-color: var(--ew-on-primary);
+      --bs-btn-bg: var(--ew-primary);
+      --bs-btn-border-color: var(--ew-primary);
+      --bs-btn-hover-color: var(--ew-on-primary);
+      --bs-btn-hover-bg: var(--ew-primary-container);
+      --bs-btn-hover-border-color: var(--ew-primary-container);
+      --bs-btn-active-color: var(--ew-on-primary);
+      --bs-btn-active-bg: var(--ew-primary-container);
+      --bs-btn-active-border-color: var(--ew-primary-container);
+      --bs-btn-focus-shadow-rgb: 0, 69, 38;
+      --bs-btn-border-radius: 6px;
+      padding: 12px 24px;
+      font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.1px;
+      transition: background-color 120ms ease-out, border-color 120ms ease-out;
+    }
+
+    /* Status alerts */
+    .ew-alert { padding: 12px; border: 0; border-radius: 6px; margin-bottom: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.2px; }
+    .ew-alert-info  { background: var(--ew-secondary-container); color: var(--ew-on-secondary-container); }
+    .ew-alert-error { background: var(--ew-error-container); color: var(--ew-on-error-container); }
+
+    .ew-footer { border-top: 1px solid var(--ew-outline-variant); padding-top: 16px; }
+  </style>
 </head>
-<body class="bg-light-surface text-light-on-surface font-body antialiased">
+<body>
 
-  <main class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <main class="container-fluid p-0">
+    <div class="row g-0 min-vh-100">
 
-    <!-- Left Side: Framed Cartographic Map -->
-    <section aria-label="Interactive regional map preview" class="lg:col-span-7 p-gutter-md lg:p-gutter-lg flex flex-col">
-      <div class="relative flex-1 min-h-[380px] lg:min-h-full rounded-md border border-light-outline-variant bg-light-surface-container-low overflow-hidden">
-        <!-- Map Layer -->
-        <img id="map-canvas" src="https://lh3.googleusercontent.com/aida/ALJJyrDQ0K-o6ZCsmd6kkTI0gDDe2GtKlPk3s2zZKJTp55wm0hSGMRfznZjknXavaTQolCVi5lR2YNY9PtIeuj_4MYETbb8_8Qrdvus9F8UHiWPbUKiHj236xqx2YD7ojLvhOjWxteKaUxPIipMweWmI0_N0eHL0NqwZ1tsXlEWxQMPfh7D16tAwqBckrvpwBUhcgJb-qC_gpZ1cPOTIDGofUNkBxSUvgolBtcTc_cLP-XCIFvZObmBE2WSUd1Y" alt="Regional cartographic map showing harbor basin, river contours, and urban street grid" class="absolute inset-0 w-full h-full object-cover transition-transform duration-surface-enter ease-surface-enter origin-center" style="transform: scale(1);">
+      <!-- Left Side: Framed Cartographic Map -->
+      <section aria-label="Interactive regional map preview" class="col-12 col-lg-7 d-flex flex-column p-3 p-lg-4">
+        <div class="ew-map-frame position-relative flex-grow-1 overflow-hidden">
+          <!-- Real map (view-only on this page); drawn by assets/js/map.js -->
+          <div id="map" role="region" aria-label="Map of comfort room locations"></div>
 
-        <!-- Top-Left: Active Sector Badge -->
-        <div class="absolute top-gutter-md left-gutter-md z-10 flex items-center gap-gutter-sm">
-          <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center gap-gutter-sm px-3 py-1.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface">
-            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-hidden="true" class="inline-block w-2 h-2 rounded-full bg-light-primary"></span>
-            <span data-design-text-token="label-sm" class="font-label text-label-sm">Sector 04 · Harbor Basin</span>
-          </span>
-        </div>
-
-        <!-- Map Survey Pin Marker -->
-        <div class="absolute top-[47%] left-[53%] -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-gutter-xs pointer-events-none">
-          <div class="px-2.5 py-1 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface whitespace-nowrap">
-            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">Parcel #418-B</span>
-          </div>
-          <div class="w-5 h-5 rounded-full bg-light-surface-container-lowest border-2 border-light-primary flex items-center justify-center">
-            <span class="w-2.5 h-2.5 rounded-full bg-accent"></span>
-          </div>
-        </div>
-
-        <!-- Bottom-Left: Coordinate & Scale Readout -->
-        <div class="absolute bottom-gutter-md left-gutter-md z-10 flex flex-wrap items-center gap-gutter-sm">
-          <div class="inline-flex items-center gap-gutter-md px-3 py-1.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface">
-            <span id="coord-readout" data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">37.7749° N, 122.4194° W</span>
-            <span class="h-3.5 w-px bg-light-outline-variant" aria-hidden="true"></span>
-            <div class="flex items-center gap-gutter-xs">
-              <span class="w-8 h-0.5 bg-light-on-surface block" aria-hidden="true"></span>
-              <span id="scale-readout" data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums text-light-on-surface-variant">2 km</span>
+          <div class="map-toolbar card shadow-sm p-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <select id="filterRoomType" class="form-select form-select-sm w-auto" aria-label="Filter by room type">
+                <option value="all">All rooms</option>
+                <option value="mens">Men's</option>
+                <option value="womens">Women's</option>
+                <option value="all_gender">All-gender</option>
+                <option value="family">Family</option>
+              </select>
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="filterHideUnrated">
+                <label class="form-check-label small" for="filterHideUnrated">Hide unrated</label>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-dark" id="locateBtn">Locate me</button>
             </div>
           </div>
-        </div>
 
-        <!-- Bottom-Right: Map Zoom & Recenter Controls -->
-        <div class="absolute bottom-gutter-md right-gutter-md z-10 flex flex-col gap-gutter-xs" role="group" aria-label="Map zoom controls">
-          <!-- COMPONENT: button-icon -->
-          <button id="zoom-in-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Zoom in" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
-            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
-          </button>
+          <div class="map-status badge text-bg-dark" id="mapStatus" aria-live="polite">Loading pins…</div>
 
-          <!-- COMPONENT: button-icon -->
-          <button id="zoom-out-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Zoom out" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
-            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">remove</span>
-          </button>
-
-          <!-- COMPONENT: button-icon -->
-          <button id="recenter-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Reset map zoom" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">my_location</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Right Side: Login Form Column -->
-    <section aria-label="Account sign in" class="lg:col-span-5 flex flex-col justify-between px-gutter-lg py-gutter-xl lg:px-section lg:py-section bg-light-surface">
-      <!-- Top Brand Header -->
-      <header class="w-full max-w-md mx-auto flex items-center justify-between">
-        <a href="#" class="inline-flex items-center gap-gutter-sm text-light-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary rounded-sm">
-          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-light-primary text-light-on-primary" aria-hidden="true">
-            <span class="material-symbols-outlined text-[18px]">explore</span>
-          </span>
-          <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface tracking-tight">Ew Factor</span>
-        </a>
-        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">BaiCoders</span>
-      </header>
-
-      <!-- Centered Form Content -->
-      <div class="w-full max-w-md mx-auto my-auto py-gutter-xl flex flex-col gap-gutter-lg">
-        <div class="flex flex-col gap-gutter-sm">
-          <!-- COMPONENT: typography-display -->
-          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface text-balance">Sign in</h1>
-
-          <!-- COMPONENT: typography-body -->
-          <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">Enter username and password to access the locations of the legends.</p>
-        </div>
-
-        <form id="login-form" class="flex flex-col gap-gutter-md" novalidate>
-          <!-- Username Field -->
-          <!-- COMPONENT: input-field-icon -->
-          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs w-full">
-            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Username</span>
-            <div class="relative flex items-center">
-              <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">person</span>
-              <input id="username-input" name="username" type="text" autocomplete="username" placeholder="Username" required class="w-full pl-10 pr-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md placeholder:text-light-on-surface-variant/60 transition-colors duration-state-change ease-state-change focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+          <div class="map-legend card shadow-sm" aria-hidden="true">
+            <div class="d-flex flex-wrap gap-2 align-items-center small">
+              <span><span class="legend-dot" style="background:#2e7d32"></span>1–2</span>
+              <span><span class="legend-dot" style="background:#7cb342"></span>3–4</span>
+              <span><span class="legend-dot" style="background:#f9a825"></span>5–6</span>
+              <span><span class="legend-dot" style="background:#ef6c00"></span>7–8</span>
+              <span><span class="legend-dot" style="background:#c62828"></span>9–10</span>
+              <span><span class="legend-dot" style="background:#6c757d"></span>Unrated</span>
             </div>
-          </label>
+          </div>
 
-          <!-- Password Field -->
-          <!-- COMPONENT: input-field-icon -->
-          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs w-full">
-            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Password</span>
-            <div class="relative flex items-center">
-              <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">lock</span>
-              <input id="password-input" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required class="w-full pl-10 pr-10 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md placeholder:text-light-on-surface-variant/60 transition-colors duration-state-change ease-state-change focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
-              <button id="toggle-password-btn" type="button" aria-label="Show password" aria-pressed="false" class="absolute right-2.5 inline-flex items-center justify-center w-7 h-7 rounded-sm text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
-                <span id="toggle-password-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+          <aside class="location-panel shadow" id="locationPanel" aria-hidden="true" aria-label="Location details">
+            <div class="panel-header d-flex justify-content-between align-items-start gap-2 p-3 border-bottom">
+              <div>
+                <h2 class="h5 mb-0" id="panelTitle">Location</h2>
+                <div class="small text-muted" id="panelSubtitle"></div>
+              </div>
+              <button type="button" class="btn-close" id="panelClose" aria-label="Close details"></button>
+            </div>
+            <div class="p-3" id="panelContent"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Right Side: Login Form Column -->
+      <section aria-label="Account sign in" class="col-12 col-lg-5 ew-login-col d-flex flex-column justify-content-between">
+        <!-- Top Brand Header -->
+        <header class="ew-narrow d-flex align-items-center justify-content-between">
+          <a href="#" class="ew-brand d-inline-flex align-items-center gap-2">
+            <span class="ew-brand-icon d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+              <span class="material-symbols-outlined icon-18">explore</span>
+            </span>
+            <span class="ew-brand-name">Ew Factor</span>
+          </a>
+          <span class="ew-mono">BaiCoders</span>
+        </header>
+
+        <!-- Centered Form Content -->
+        <div class="ew-narrow my-auto py-4 d-flex flex-column gap-4">
+          <div class="d-flex flex-column gap-2">
+            <h1 class="ew-display mb-0">Sign in</h1>
+            <p class="ew-lead mb-0">Enter username and password to access the locations of the legends.</p>
+          </div>
+
+          <form id="login-form" method="POST" class="d-flex flex-column gap-3" novalidate>
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
+
+            <!-- Username Field -->
+            <label class="d-flex flex-column gap-1 w-100">
+              <span class="ew-label">Username</span>
+              <div class="position-relative">
+                <span class="material-symbols-outlined icon-18 ew-input-icon" aria-hidden="true">person</span>
+                <input id="username-input" name="login" type="text" autocomplete="username" placeholder="Username" required class="form-control ew-input">
+              </div>
+              <span id="username-error" role="alert" class="d-none ew-field-error">Enter your username or email</span>
+            </label>
+
+            <!-- Password Field -->
+            <label class="d-flex flex-column gap-1 w-100">
+              <span class="ew-label">Password</span>
+              <div class="position-relative">
+                <span class="material-symbols-outlined icon-18 ew-input-icon" aria-hidden="true">lock</span>
+                <input id="password-input" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required class="form-control ew-input has-toggle">
+                <button id="toggle-password-btn" type="button" aria-label="Show password" aria-pressed="false" class="ew-toggle-btn">
+                  <span id="toggle-password-icon" class="material-symbols-outlined icon-18" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+              <span id="password-error" role="alert" class="d-none ew-field-error">Enter your password</span>
+            </label>
+
+            <!-- Utility Row -->
+            <div class="d-flex align-items-center justify-content-between gap-3 pt-1">
+              <span></span>
+              <a href="#" class="ew-link">Forgot password?</a>
+            </div>
+
+            <!-- Primary Submit Button -->
+            <div class="pt-2">
+              <button id="submit-btn" type="submit" class="btn btn-ew w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                <span>Login!</span>
               </button>
             </div>
-            <span id="password-error" role="alert" data-design-text-token="label-sm" class="hidden font-label text-label-sm text-light-error">Enter your password</span>
-          </label>
 
-          <!-- Utility Row -->
-          <div class="flex items-center justify-between gap-gutter-md pt-gutter-xs">
-            <label class="inline-flex items-center gap-gutter-sm cursor-pointer">
-            </label>
-            <a href="#" data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary rounded-sm">Forgot password?</a>
-          </div>
+            <!-- Inline Status Feedback -->
+            <?php if (isset($_GET['timeout'])): ?>
+            <div role="status" class="alert ew-alert ew-alert-info d-flex align-items-center gap-2">
+              <span class="material-symbols-outlined icon-18" aria-hidden="true">schedule</span>
+              <span>Your session has expired due to inactivity. Please log in again.</span>
+            </div>
+            <?php endif; ?>
+            <?php if ($error !== ''): ?>
+            <div role="alert" class="alert ew-alert ew-alert-error d-flex align-items-center gap-2">
+              <span class="material-symbols-outlined icon-18" aria-hidden="true">error</span>
+              <span><?= htmlspecialchars($error) ?></span>
+            </div>
+            <?php endif; ?>
+          </form>
+        </div>
 
-          <!-- Primary Submit Button -->
-          <div class="pt-gutter-sm">
-            <!-- COMPONENT: button-primary -->
-            <button id="submit-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-light-primary text-light-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
-              <span data-design-text-token="label-lg">Login!</span>
-            </button>
-          </div>
+        <!-- Footer -->
+        <footer class="ew-narrow ew-footer"></footer>
+      </section>
 
-          <!-- Inline Status Feedback -->
-          <div id="form-status" role="status" class="hidden p-3 rounded bg-light-secondary-container text-light-on-secondary-container flex items-center gap-gutter-sm">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
-          </div>
-        </form>
-      </div>
-
-      <!-- Footer -->
-      <footer class="w-full max-w-md mx-auto pt-gutter-md border-t border-light-outline-variant flex items-center justify-between gap-gutter-md"></footer>
-    </section>
-
+    </div>
   </main>
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+
+  <!-- Needed because map.js builds the modal at startup. Guests can never open it. -->
+<div class="modal fade" id="ratingModal" tabindex="-1" aria-labelledby="ratingModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="ratingForm" novalidate>
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title h5" id="ratingModalTitle">Rate this restroom</h2>
+                        <div class="small text-muted" id="ratingModalSubtitle"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" id="ratingError" role="alert"></div>
+
+                    <input type="hidden" id="ratingRoomId">
+
+                    <label for="ewScore" class="form-label d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">How ew is it? <span class="text-muted fw-normal">(1 = fine, 10 = flee)</span></span>
+                        <span><span class="badge text-bg-dark" id="ewScoreValue">5</span> / 10</span>
+                    </label>
+                    <input type="range" class="form-range" id="ewScore" min="1" max="10" step="1" value="5">
+                    <div class="form-text mb-3" id="ewScoreHint"></div>
+
+                    <fieldset class="mb-3">
+                        <legend class="form-label fs-6 fw-semibold">Practical checks</legend>
+
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="hasSoap">
+                            <label class="form-check-label" for="hasSoap">Soap was present</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="hasTissue">
+                            <label class="form-check-label" for="hasTissue">Tissue was present</label>
+                        </div>
+
+                        <div class="row g-2 mt-2">
+                            <div class="col-6">
+                                <label class="form-label small" for="odorLevel">Odor</label>
+                                <select class="form-select form-select-sm" id="odorLevel">
+                                    <option value="">Not sure</option>
+                                    <option value="1">1 — barely there</option>
+                                    <option value="2">2 — noticeable</option>
+                                    <option value="3">3 — unpleasant</option>
+                                    <option value="4">4 — aggressive</option>
+                                    <option value="5">5 — weaponized</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small" for="cleanlinessLevel">Cleanliness</label>
+                                <select class="form-select form-select-sm" id="cleanlinessLevel">
+                                    <option value="">Not sure</option>
+                                    <option value="1">1 — spotless</option>
+                                    <option value="2">2 — acceptable</option>
+                                    <option value="3">3 — questionable</option>
+                                    <option value="4">4 — regrettable</option>
+                                    <option value="5">5 — biohazard</option>
+                                </select>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <label for="ratingNote" class="form-label">
+                        Sarcastic note
+                        <span class="text-muted fw-normal">(optional)</span>
+                    </label>
+                    <textarea class="form-control" id="ratingNote" rows="3" maxlength="560" placeholder="Deadpan observations welcome. Slurs and abuse are not."></textarea>
+                    <div class="form-text d-flex justify-content-between">
+                        <span>Keep it sharp, not cruel.</span>
+                        <span id="noteCount">0 / 560</span>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-dark" id="ratingSubmitBtn">Submit rating</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+  <script>
+    window.EW_CONFIG = {
+      apiBase: <?= json_encode(BASE_URL . '/app/api', JSON_UNESCAPED_SLASHES) ?>,
+      appBase: <?= json_encode(BASE_URL, JSON_UNESCAPED_SLASHES) ?>,
+      readOnly: true
+    };
+  </script>
+  <script>
+    // View-only: map.js opens the rating modal from a click inside #panelContent.
+    // A capture-phase listener registered first stops that click from ever reaching it.
+    document.getElementById('panelContent').addEventListener('click', function (e) {
+      e.stopPropagation();
+    }, true);
+  </script>
+  <script src="<?= BASE_URL ?>/assets/js/map.js"></script>
 
   <script>
     (function () {
-      // Map zoom controls
-      var mapCanvas = document.getElementById('map-canvas');
-      var scaleReadout = document.getElementById('scale-readout');
-      var zoomInBtn = document.getElementById('zoom-in-btn');
-      var zoomOutBtn = document.getElementById('zoom-out-btn');
-      var recenterBtn = document.getElementById('recenter-btn');
-
-      var zoomLevels = [
-        { scale: 1, label: '2 km' },
-        { scale: 1.18, label: '1 km' },
-        { scale: 1.38, label: '500 m' }
-      ];
-      var zoomIndex = 0;
-
-      function applyZoom() {
-        var current = zoomLevels[zoomIndex];
-        mapCanvas.style.transform = 'scale(' + current.scale + ')';
-        scaleReadout.textContent = current.label;
-      }
-
-      if (zoomInBtn) {
-        zoomInBtn.addEventListener('click', function () {
-          if (zoomIndex < zoomLevels.length - 1) {
-            zoomIndex += 1;
-            applyZoom();
-          }
-        });
-      }
-      if (zoomOutBtn) {
-        zoomOutBtn.addEventListener('click', function () {
-          if (zoomIndex > 0) {
-            zoomIndex -= 1;
-            applyZoom();
-          }
-        });
-      }
-      if (recenterBtn) {
-        recenterBtn.addEventListener('click', function () {
-          zoomIndex = 0;
-          applyZoom();
-        });
-      }
-
       // Password visibility toggle
       var passwordInput = document.getElementById('password-input');
       var togglePasswordBtn = document.getElementById('toggle-password-btn');
@@ -339,35 +478,31 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       var usernameInput = document.getElementById('username-input');
       var usernameError = document.getElementById('username-error');
       var passwordError = document.getElementById('password-error');
-      var formStatus = document.getElementById('form-status');
 
       if (form) {
         form.addEventListener('submit', function (e) {
-          e.preventDefault();
           var valid = true;
 
           if (!usernameInput.value.trim()) {
-            usernameError.classList.remove('hidden');
+            usernameError.classList.remove('d-none');
             usernameInput.setAttribute('aria-invalid', 'true');
             valid = false;
           } else {
-            usernameError.classList.add('hidden');
+            usernameError.classList.add('d-none');
             usernameInput.removeAttribute('aria-invalid');
           }
 
           if (!passwordInput.value.trim()) {
-            passwordError.classList.remove('hidden');
+            passwordError.classList.remove('d-none');
             passwordInput.setAttribute('aria-invalid', 'true');
             valid = false;
           } else {
-            passwordError.classList.add('hidden');
+            passwordError.classList.add('d-none');
             passwordInput.removeAttribute('aria-invalid');
           }
 
-          if (valid) {
-            formStatus.classList.remove('hidden');
-          } else {
-            formStatus.classList.add('hidden');
+          if (!valid) {
+            e.preventDefault();   // only stop the submit when a field is empty
           }
         });
       }
