@@ -6,6 +6,9 @@
     const APP_BASE = config.appBase || '';
     const CSRF_TOKEN = config.csrfToken || '';
 
+    const LOGIN_URL = config.loginUrl || `${APP_BASE}/index.php`;
+    const READ_ONLY = config.readOnly !== false;
+
     const ROOM_LABELS = {
         mens: "Men's",
         womens: "Women's",

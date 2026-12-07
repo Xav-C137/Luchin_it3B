@@ -21,12 +21,13 @@ $env = static function (string $key, string $default = ''): string {
     return ($value === false || $value === null) ? $default : (string) $value;
 };
 
-define('BASE_URL', rtrim($env('APP_URL', 'ics-dev.io/ewfactor'), '/'));
+define('BASE_URL', rtrim($env('APP_URL', 'http://localhost/dev/it3b.1'), '/'));
 
-define('DB_HOST', $env('DB_HOST', 'ftp.ics-dev.io'));
-define('DB_NAME', $env('DB_NAME', 'u442411629_ew_db'));
-define('DB_USER', $env('DB_USER', 'u442411629_dev_ew')); 
-define('DB_PASS', $env('DB_PASS', '+G8Qc48FuIVY'));
+define('DB_HOST', $env('DB_HOST', 'localhost'));
+define('DB_NAME', $env('DB_NAME', 'it3b.1'));
+define('DB_USER', $env('DB_USER', 'root'));
+define('DB_PASS', $env('DB_PASS', ''));
+
 
 // 30 minutes of inactivity before a session is closed.
 define('SESSION_TIMEOUT', 1800);
