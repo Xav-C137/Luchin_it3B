@@ -21,7 +21,25 @@ $env = static function (string $key, string $default = ''): string {
     return ($value === false || $value === null) ? $default : (string) $value;
 };
 
-define('BASE_URL', rtrim($env('APP_URL', 'ics-dev.io/ewfactor'), '/'));
+// APP_URL must be an absolute URL (scheme + host + optional path). Without a
+// scheme the value is treated as a relative link by the browser, so every
+// generated link/redirect resolves against the current directory and breaks.
+$appUrl = trim($env('APP_URL', 'https://ics-dev.io/ewfactor'));
+
+if ($appUrl === '') {
+    $appUrl = 'https://ics-dev.io/ewfactor';
+}
+
+if (!preg_match('#^https?://#i', $appUrl)) {
+    $appUrl = ltrim($appUrl, '/');
+    $appHost = strtolower(strtok($appUrl, '/:'));
+
+    // Keep local development on http; everything else defaults to https.
+    $appScheme = in_array($appHost, ['localhost', '127.0.0.1', '::1'], true) ? 'http' : 'https';
+    $appUrl = $appScheme . '://' . $appUrl;
+}
+
+define('BASE_URL', rtrim($appUrl, '/'));
 
 define('DB_HOST', $env('DB_HOST', 'ftp.ics-dev.io'));
 define('DB_NAME', $env('DB_NAME', 'u442411629_ew_db'));
